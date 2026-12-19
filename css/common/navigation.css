@@ -8,6 +8,11 @@
 
 /* Base chrome (all viewports). Width/position for the in-flow desktop shell
  * are applied at min-width: 1024px; mobile drawer rules live in mobile-nav.css. */
+/* A hidden list must stay hidden even though the list itself is flex. */
+.bkc-nav__list[hidden] {
+	display: none !important;
+}
+
 #content.app-bookcheck > #app-navigation.bkc-nav,
 #app-navigation.bkc-nav {
 	display: flex;

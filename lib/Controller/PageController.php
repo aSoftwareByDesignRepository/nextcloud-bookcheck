@@ -186,7 +186,7 @@ class PageController extends Controller {
 				$this->settingsSections->navLabel($l, $sectionId),
 				'',
 				$this->urlGenerator->linkToRoute('bookcheck.page.settings', ['section' => $sectionId]),
-				'settings',
+				$this->settingsSections->icon($sectionId),
 				$pageId === 'settings' && $settingsSection === $sectionId
 			);
 		}

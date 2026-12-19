@@ -1357,3 +1357,52 @@ body.bkc-reader-focus #content .bkc-reader-toc {
 	align-items: center;
 	gap: var(--bkc-space-2);
 }
+
+/* ---------- Sidebar: collapsible settings group ---------- */
+.bkc-nav__disclosure {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--bkc-space-2);
+	width: 100%;
+	min-height: var(--bkc-touch);
+	padding: var(--bkc-space-2) var(--bkc-space-3);
+	margin: 0;
+	border: 0;
+	border-radius: var(--bkc-radius-sm);
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	text-align: start;
+	cursor: pointer;
+}
+
+.bkc-nav__disclosure:hover {
+	background: var(--color-background-hover);
+}
+
+.bkc-nav__disclosure:focus-visible {
+	outline: 2px solid var(--bkc-primary);
+	outline-offset: 2px;
+}
+
+.bkc-nav__disclosure-chevron {
+	flex: 0 0 auto;
+	width: 8px;
+	height: 8px;
+	border-inline-end: 2px solid currentColor;
+	border-block-end: 2px solid currentColor;
+	transform: rotate(45deg);
+	transition: transform 0.15s ease;
+}
+
+.bkc-nav__disclosure[aria-expanded="true"] .bkc-nav__disclosure-chevron {
+	transform: rotate(-135deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bkc-nav__disclosure-chevron {
+		transition: none;
+	}
+}

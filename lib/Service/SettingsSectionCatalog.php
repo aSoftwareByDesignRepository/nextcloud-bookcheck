@@ -73,6 +73,33 @@ final class SettingsSectionCatalog
 		};
 	}
 
+	/**
+	 * Distinct sidebar icon per section (IconCatalog name). All values are
+	 * checked against the catalog by SettingsSectionCatalogTest.
+	 */
+	public function icon(string $section): string
+	{
+		return match ($section) {
+			'reading' => 'play',
+			'library' => 'library',
+			'privacy' => 'lock',
+			'access' => 'users',
+			'sharing' => 'handshake',
+			'opds' => 'link',
+			'conversion' => 'repeat',
+			'dock' => 'inbox',
+			'metadata' => 'file-text',
+			'kobo' => 'rotate-cw',
+			'koreader' => 'lines',
+			'hardcover' => 'heart-handshake',
+			'email' => 'paperclip',
+			'requests' => 'clipboard-list',
+			'ai' => 'sparkles',
+			'agent' => 'blocks',
+			default => 'settings',
+		};
+	}
+
 	public function help(IL10N $l, string $section): string
 	{
 		return match ($section) {

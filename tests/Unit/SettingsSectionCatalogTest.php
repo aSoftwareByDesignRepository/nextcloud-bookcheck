@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\BookCheck\Tests\Unit;
 
+use OCA\BookCheck\Service\IconCatalog;
 use OCA\BookCheck\Service\SettingsSectionCatalog;
 use OCP\IL10N;
 use PHPUnit\Framework\TestCase;
@@ -53,6 +54,18 @@ final class SettingsSectionCatalogTest extends TestCase
 	{
 		$this->assertFalse($this->catalog->isSection('nope'));
 		$this->assertFalse($this->catalog->requiresAdmin('nope'));
+	}
+
+	public function testEverySectionHasADistinctExistingIcon(): void
+	{
+		$fallback = IconCatalog::render('__definitely_missing__');
+		$seen = [];
+		foreach (SettingsSectionCatalog::SECTIONS as $section) {
+			$icon = $this->catalog->icon($section);
+			$this->assertNotSame($fallback, IconCatalog::render($icon), 'unknown icon ' . $icon . ' for ' . $section);
+			$this->assertNotContains($icon, $seen, 'duplicate icon ' . $icon);
+			$seen[] = $icon;
+		}
 	}
 
 	public function testSettingsTemplateHandlesEveryCatalogSection(): void
