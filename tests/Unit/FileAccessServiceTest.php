@@ -93,4 +93,45 @@ final class FileAccessServiceTest extends TestCase {
 		$this->assertFalse($svc->isAllowedBookFile('application/octet-stream', 'malware.exe'));
 		$this->assertTrue($svc->isAllowedBookFile('application/epub+zip', 'book.epub'));
 	}
+
+	public function testResolveWritableFolderAcceptsUpdateableFolder(): void {
+		$folder = $this->createMock(Folder::class);
+		$folder->method('isUpdateable')->willReturn(true);
+		$user = $this->createMock(Folder::class);
+		$user->method('getById')->with(10)->willReturn([$folder]);
+		$root = $this->createMock(IRootFolder::class);
+		$root->method('getUserFolder')->with('alice')->willReturn($user);
+
+		$this->assertSame($folder, $this->makeService($root)->resolveWritableFolder('alice', 10));
+	}
+
+	public function testResolveWritableFolderRejectsReadOnlyFolderAsNotFound(): void {
+		$folder = $this->createMock(Folder::class);
+		$folder->method('isUpdateable')->willReturn(false);
+		$user = $this->createMock(Folder::class);
+		$user->method('getById')->with(10)->willReturn([$folder]);
+		$root = $this->createMock(IRootFolder::class);
+		$root->method('getUserFolder')->with('alice')->willReturn($user);
+
+		$this->expectException(NotFoundException::class);
+		$this->makeService($root)->resolveWritableFolder('alice', 10);
+	}
+
+	public function testResolveWritableFolderRejectsForeignAndInvalidIds(): void {
+		$user = $this->createMock(Folder::class);
+		$user->method('getById')->willReturn([]);
+		$root = $this->createMock(IRootFolder::class);
+		$root->method('getUserFolder')->willReturn($user);
+		$svc = $this->makeService($root);
+		foreach ([0, -1] as $id) {
+			try {
+				$svc->resolveWritableFolder('alice', $id);
+				$this->fail('expected NotFound for id ' . $id);
+			} catch (NotFoundException) {
+				$this->addToAssertionCount(1);
+			}
+		}
+		$this->expectException(NotFoundException::class);
+		$svc->resolveWritableFolder('', 5);
+	}
 }

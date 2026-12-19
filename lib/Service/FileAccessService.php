@@ -98,6 +98,25 @@ class FileAccessService {
 		throw new NotFoundException();
 	}
 
+	/**
+	 * AC-FA-12: a write target is resolved like a read target (requester's own
+	 * folder, integer id only) and additionally requires update permission.
+	 * Missing and read-only folders collapse to the same NotFoundException.
+	 */
+	public function resolveWritableFolder(string $userId, int $fileId): Folder {
+		if ($userId === '' || $fileId < 1) {
+			throw new NotFoundException();
+		}
+		$userFolder = $this->rootFolder->getUserFolder($userId);
+		$nodes = $userFolder->getById($fileId);
+		foreach ($nodes as $node) {
+			if ($node instanceof Folder && $node->isUpdateable()) {
+				return $node;
+			}
+		}
+		throw new NotFoundException();
+	}
+
 	/** Check without throwing (listing validation). */
 	public function isFileAccessible(string $userId, int $fileId, bool $requireBookMime = true): bool {
 		try {

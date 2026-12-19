@@ -1,25 +1,29 @@
 <?php declare(strict_types=1); ?>
 <section class="bkc-card">
-	<div class="bkc-card-header">
-		<div>
-			<h2 class="bkc-card-title"><?php p($l->t('Smart scopes')); ?></h2>
-			<p class="bkc-muted"><?php p($l->t('A smart scope is a saved filter that stays live: new books that match appear automatically.')); ?></p>
+	<div class="bkc-card__header">
+		<div class="bkc-card__header-text">
+			<h2 class="bkc-card__title"><?php p($l->t('Smart scopes')); ?></h2>
+			<p class="bkc-card__lead"><?php p($l->t('A smart scope is a saved filter that stays live: new books that match appear automatically.')); ?></p>
 		</div>
-		<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-new-scope"><?php p($l->t('New smart scope')); ?></button>
+		<div class="bkc-card__header-actions">
+			<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-new-scope"><?php p($l->t('New smart scope')); ?></button>
+		</div>
 	</div>
-	<div id="bkc-scopes-status" class="bkc-status" role="status" aria-live="polite" tabindex="-1"></div>
-	<div id="bkc-scopes-loading" class="bkc-loading"><?php p($l->t('Loading smart scopes…')); ?></div>
-	<div id="bkc-scopes-empty" class="bkc-empty-state" hidden>
-		<h3 class="bkc-empty-state__title"><?php p($l->t('No smart scopes yet')); ?></h3>
-		<p class="bkc-empty-state__text"><?php p($l->t('Create one to keep a shelf like “unread science fiction” or “finished this year” up to date.')); ?></p>
-		<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-new-scope-empty"><?php p($l->t('New smart scope')); ?></button>
+	<div class="bkc-card__body">
+		<div id="bkc-scopes-status" class="bkc-status" role="status" aria-live="polite" tabindex="-1"></div>
+		<div id="bkc-scopes-loading" class="bkc-loading"><?php p($l->t('Loading smart scopes…')); ?></div>
+		<div id="bkc-scopes-empty" class="bkc-empty-state" hidden>
+			<h3 class="bkc-empty-state__title"><?php p($l->t('No smart scopes yet')); ?></h3>
+			<p class="bkc-empty-state__text"><?php p($l->t('Create one to keep a shelf like “unread science fiction” or “finished this year” up to date.')); ?></p>
+			<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-new-scope-empty"><?php p($l->t('New smart scope')); ?></button>
+		</div>
+		<div id="bkc-scopes-error" class="bkc-empty" hidden>
+			<h3><?php p($l->t('Could not load smart scopes')); ?></h3>
+			<p id="bkc-scopes-error-message"><?php p($l->t('Something went wrong. Try again.')); ?></p>
+			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-scopes-retry"><?php p($l->t('Try again')); ?></button>
+		</div>
+		<div id="bkc-scopes-list" class="bkc-list" role="list"></div>
 	</div>
-	<div id="bkc-scopes-error" class="bkc-empty" hidden>
-		<h3><?php p($l->t('Could not load smart scopes')); ?></h3>
-		<p id="bkc-scopes-error-message"><?php p($l->t('Something went wrong. Try again.')); ?></p>
-		<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-scopes-retry"><?php p($l->t('Try again')); ?></button>
-	</div>
-	<div id="bkc-scopes-list" class="bkc-list" role="list"></div>
 </section>
 
 <dialog id="bkc-scope-dialog" class="bkc-dialog bkc-dialog--wide" aria-labelledby="bkc-scope-dialog-title">

@@ -42,10 +42,15 @@
 </section>
 
 <section class="bkc-card">
-	<div class="bkc-card-header">
-		<h2 class="bkc-card-title"><?php p($l->t('Highlights and notes')); ?></h2>
-		<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-import-clippings"><?php p($l->t('Import Kindle clippings')); ?></button>
+	<div class="bkc-card__header">
+		<div class="bkc-card__header-text">
+			<h2 class="bkc-card__title"><?php p($l->t('Highlights and notes')); ?></h2>
+		</div>
+		<div class="bkc-card__header-actions">
+			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-import-clippings"><?php p($l->t('Import Kindle clippings')); ?></button>
+		</div>
 	</div>
+	<div class="bkc-card__body">
 	<div id="bkc-all-annotations-status" class="bkc-status" role="status" aria-live="polite"></div>
 	<div id="bkc-all-annotations-loading" class="bkc-loading"><?php p($l->t('Loading notes…')); ?></div>
 	<div id="bkc-all-annotations-empty" class="bkc-empty" hidden>
@@ -58,6 +63,7 @@
 		<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-all-annotations-retry"><?php p($l->t('Try again')); ?></button>
 	</div>
 	<div id="bkc-all-annotations-list" class="bkc-list" role="list"></div>
+	</div>
 </section>
 
 <dialog id="bkc-delete-annotation-dialog" class="bkc-dialog" aria-labelledby="bkc-delete-annotation-title">

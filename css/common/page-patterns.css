@@ -272,6 +272,7 @@
 	flex-wrap: wrap;
 	gap: var(--bkc-space-2, 0.5rem);
 	align-items: flex-end;
+	justify-content: flex-end;
 	grid-row: span 2;
 }
 

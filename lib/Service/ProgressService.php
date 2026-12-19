@@ -54,7 +54,7 @@ class ProgressService
 	 * @throws ConflictException on stale/missing base revision
 	 * @throws ValidationException on an invalid locator
 	 */
-	public function saveProgress(string $userId, int $bookId, array $locator, ?float $percent, string $status, ?string $client, ?int $baseVersion): array
+	public function saveProgress(string $userId, int $bookId, array $locator, ?float $percent, string $status, ?string $client, ?int $baseVersion, bool $manualStatus = false): array
 	{
 		$book = $this->books->getBook($userId, $bookId);
 		try {
@@ -84,7 +84,7 @@ class ProgressService
 				]);
 			}
 
-			$newStatus = $this->resolveStatus($current, $status, $percent);
+			$newStatus = $this->resolveStatus($current, $status, $percent, $manualStatus);
 			$startedAt = $current['startedAt'] ?? null;
 			$finishedAt = $current['finishedAt'] ?? null;
 			if ($startedAt === null && ($newStatus === 'reading' || $newStatus === 'rereading' || $newStatus === 'read')) {
@@ -120,10 +120,11 @@ class ProgressService
 				]);
 			}
 			$this->touchSession($userId, $bookId, $client, $now);
+			$this->syncBookStatus($userId, $bookId, $newStatus);
 			return $this->getProgress($userId, $bookId) ?? $current;
 		}
 
-		$newStatus = $this->resolveStatus(null, $status, $percent);
+		$newStatus = $this->resolveStatus(null, $status, $percent, $manualStatus);
 		$startedAt = ($percent !== null && $percent > 0) || $newStatus !== 'unread' ? $now : null;
 		$finishedAt = $newStatus === 'read' ? $now : null;
 		try {
@@ -153,7 +154,22 @@ class ProgressService
 			]);
 		}
 		$this->touchSession($userId, $bookId, $client, $now);
+		$this->syncBookStatus($userId, $bookId, $newStatus);
 		return $this->getProgress($userId, $bookId) ?? [];
+	}
+
+	/**
+	 * Keep the library-facing status column identical to the reading status.
+	 * bkc_user_books.status is what list/card queries read; without this the
+	 * library says "Unread" for a book the reader is 40% through.
+	 */
+	private function syncBookStatus(string $userId, int $bookId, string $status): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(Schema::USER_BOOKS)
+			->set('status', $qb->createNamedParameter($status))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($bookId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		$qb->executeStatement();
 	}
 
 	/**
@@ -196,7 +212,7 @@ class ProgressService
 	 *
 	 * @param array<string,mixed>|null $current
 	 */
-	private function resolveStatus(?array $current, string $requested, ?float $percent): string
+	private function resolveStatus(?array $current, string $requested, ?float $percent, bool $manualStatus = false): string
 	{
 		$requested = strtolower(trim($requested));
 		$requested = in_array($requested, \OCA\BookCheck\Util\ReadingStatus::ALL, true) ? $requested : 'reading';
@@ -217,6 +233,11 @@ class ProgressService
 		}
 
 		$cur = (string)$current['status'];
+		if ($manualStatus && $requested !== $cur) {
+			// An explicit human choice in the UI always wins, including going
+			// back from "finished" to "reading".
+			return $requested;
+		}
 		if ($requested !== 'reading' && $requested !== $cur) {
 			// Explicit manual choice always wins.
 			return $requested;

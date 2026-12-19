@@ -56,18 +56,22 @@
 		B.show('bkc-all-annotations-empty', items.length === 0);
 		items.forEach(function (a) {
 			var row = B.el('div', { className: 'bkc-list-item', role: 'listitem' }, [
-				B.el('div', { className: 'bkc-row' }, [
-					B.badge(t(a.kind || 'highlight'), 'info'),
-					a.bookTitle ? B.el('a', { className: 'bkc-muted', href: OC.generateUrl('/apps/bookcheck/book/' + a.bookId), text: a.bookTitle }) : null,
-					B.el('span', { className: 'bkc-muted', text: fmtDate(a.createdAt) })
-				]),
-				B.el('p', { className: 'bkc-annotation-text', text: a.quote || a.note || t('Bookmark') }),
-				a.quote && a.note ? B.el('p', { className: 'bkc-muted', text: a.note }) : null,
-				B.el('div', { className: 'bkc-row' }, [
-					B.el('button', {
-						type: 'button', className: 'bkc-btn bkc-btn--danger', text: t('Delete'),
-						onClick: function () { state.pendingDelete = a.id; document.getElementById('bkc-delete-annotation-dialog').showModal(); }
-					})
+				B.el('div', { className: 'bkc-media-row' }, [
+					B.el('div', { className: 'bkc-media-row__main' }, [
+						B.el('div', { className: 'bkc-row' }, [
+							B.badge(t(a.kind || 'highlight'), 'info'),
+							a.bookTitle ? B.el('a', { className: 'bkc-muted', href: OC.generateUrl('/apps/bookcheck/book/' + a.bookId), text: a.bookTitle }) : null,
+							B.el('span', { className: 'bkc-muted', text: fmtDate(a.createdAt) })
+						]),
+						B.el('p', { className: 'bkc-annotation-text', text: a.quote || a.note || t('Bookmark') }),
+						a.quote && a.note ? B.el('p', { className: 'bkc-muted bkc-mt-0', text: a.note }) : null
+					]),
+					B.el('div', { className: 'bkc-media-row__actions' }, [
+						B.el('button', {
+							type: 'button', className: 'bkc-btn bkc-btn--danger', text: t('Delete'),
+							onClick: function () { state.pendingDelete = a.id; document.getElementById('bkc-delete-annotation-dialog').showModal(); }
+						})
+					])
 				])
 			]);
 			listEl.appendChild(row);

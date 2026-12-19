@@ -53,7 +53,7 @@
 
 	function collectionCard(c) {
 		return B.el('article', { className: 'bkc-collection-card' }, [
-			B.el('h3', { className: 'bkc-card-title', text: c.name }),
+			B.el('h3', { className: 'bkc-card__title', text: c.name }),
 			c.description ? B.el('p', { className: 'bkc-muted', text: c.description }) : null,
 			B.el('div', { className: 'bkc-row' }, [
 				B.badge(roleLabel(c.role), c.role === 'owner' ? 'neutral' : 'info'),

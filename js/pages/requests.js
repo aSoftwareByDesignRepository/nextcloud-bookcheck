@@ -94,18 +94,19 @@
 			}
 		}
 
-		var info = B.el('div', {}, [
+		var info = B.el('div', { className: 'bkc-media-row__main' }, [
 			B.el('div', { className: 'bkc-row' }, [
 				B.el('strong', { text: r.title }),
 				r.author ? B.el('span', { className: 'bkc-muted', text: '· ' + r.author }) : null
 			]),
 			badges,
-			r.note ? B.el('p', { className: 'bkc-muted', text: r.note }) : null,
-			r.moderatorNote ? B.el('p', { className: 'bkc-muted', text: t('Moderator note:') + ' ' + r.moderatorNote }) : null,
+			r.note ? B.el('p', { className: 'bkc-muted bkc-mt-0', text: r.note }) : null,
+			r.moderatorNote ? B.el('p', { className: 'bkc-muted bkc-mt-0', text: t('Moderator note:') + ' ' + r.moderatorNote }) : null,
 			r.bookId ? B.el('a', { href: OC.generateUrl('/apps/bookcheck/book/' + r.bookId), text: t('Open the book') }) : null
 		]);
-		var row = B.el('div', { className: 'bkc-list-item bkc-request-row', role: 'listitem' }, [info, actions]);
-		return row;
+		return B.el('div', { className: 'bkc-list-item', role: 'listitem' }, [
+			B.el('div', { className: 'bkc-media-row' }, [info, actions])
+		]);
 	}
 
 	async function act(r, action, extra) {

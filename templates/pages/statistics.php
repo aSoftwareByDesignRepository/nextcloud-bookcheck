@@ -1,51 +1,61 @@
 <?php declare(strict_types=1); ?>
 <section class="bkc-card">
-	<div class="bkc-card-header">
-		<h2 class="bkc-card-title"><?php p($l->t('Reading over time')); ?></h2>
-	</div>
-	<div id="bkc-stats-status" class="bkc-status" role="status" aria-live="polite"></div>
-	<div id="bkc-stats-loading" class="bkc-loading"><?php p($l->t('Loading statistics…')); ?></div>
-	<div id="bkc-stats-error" class="bkc-empty" hidden>
-		<h3><?php p($l->t('Could not load statistics')); ?></h3>
-		<p id="bkc-stats-error-message"><?php p($l->t('Something went wrong. Try again.')); ?></p>
-		<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-stats-retry"><?php p($l->t('Try again')); ?></button>
-	</div>
-	<div id="bkc-stats-summary">
-		<div class="bkc-stat-strip" id="bkc-stat-cards"></div>
-		<h3 class="bkc-card-title bkc-mt"><?php p($l->t('Last 12 months')); ?></h3>
-		<div class="bkc-heatmap" id="bkc-heatmap" role="img" aria-label="<?php p($l->t('Reading activity per day')) ?>"></div>
-		<p class="bkc-muted" id="bkc-rhythm"></p>
-	</div>
-</section>
-
-<section class="bkc-card">
-	<div class="bkc-card-header">
-		<h2 class="bkc-card-title"><?php p($l->t('Goals')); ?></h2>
-	</div>
-	<form id="bkc-goals-form" class="bkc-form">
-		<div class="bkc-row">
-			<label class="bkc-field-inline">
-				<span class="bkc-field-label"><?php p($l->t('Minutes per day')); ?></span>
-				<input id="bkc-goal-minutes" class="bkc-input bkc-input-small" type="number" min="0" max="1440" inputmode="numeric">
-			</label>
-			<label class="bkc-field-inline">
-				<span class="bkc-field-label"><?php p($l->t('Pages per day')); ?></span>
-				<input id="bkc-goal-pages" class="bkc-input bkc-input-small" type="number" min="0" max="10000" inputmode="numeric">
-			</label>
-			<label class="bkc-field-inline">
-				<span class="bkc-field-label"><?php p($l->t('Books per year')); ?></span>
-				<input id="bkc-goal-books" class="bkc-input bkc-input-small" type="number" min="0" max="10000" inputmode="numeric">
-			</label>
-			<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save goals')); ?></button>
+	<div class="bkc-card__header">
+		<div class="bkc-card__header-text">
+			<h2 class="bkc-card__title"><?php p($l->t('Reading over time')); ?></h2>
 		</div>
-		<div id="bkc-goals-status" class="bkc-status" role="status" aria-live="polite"></div>
-	</form>
+	</div>
+	<div class="bkc-card__body">
+		<div id="bkc-stats-status" class="bkc-status" role="status" aria-live="polite"></div>
+		<div id="bkc-stats-loading" class="bkc-loading"><?php p($l->t('Loading statistics…')); ?></div>
+		<div id="bkc-stats-error" class="bkc-empty" hidden>
+			<h3><?php p($l->t('Could not load statistics')); ?></h3>
+			<p id="bkc-stats-error-message"><?php p($l->t('Something went wrong. Try again.')); ?></p>
+			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-stats-retry"><?php p($l->t('Try again')); ?></button>
+		</div>
+		<div id="bkc-stats-summary">
+			<div class="bkc-stat-strip" id="bkc-stat-cards"></div>
+			<h3 class="bkc-card__title"><?php p($l->t('Last 12 months')); ?></h3>
+			<div class="bkc-heatmap" id="bkc-heatmap" role="img" aria-label="<?php p($l->t('Reading activity per day')) ?>"></div>
+			<p class="bkc-muted" id="bkc-rhythm"></p>
+		</div>
+	</div>
 </section>
 
 <section class="bkc-card">
-	<div class="bkc-card-header">
-		<h2 class="bkc-card-title" id="bkc-log-heading" tabindex="-1"><?php p($l->t('Reading log')); ?></h2>
-		<div class="bkc-row">
+	<div class="bkc-card__header">
+		<div class="bkc-card__header-text">
+			<h2 class="bkc-card__title"><?php p($l->t('Goals')); ?></h2>
+		</div>
+	</div>
+	<div class="bkc-card__body">
+		<form id="bkc-goals-form" class="bkc-form">
+			<div class="bkc-row">
+				<label class="bkc-field-inline">
+					<span class="bkc-field-label"><?php p($l->t('Minutes per day')); ?></span>
+					<input id="bkc-goal-minutes" class="bkc-input bkc-input-small" type="number" min="0" max="1440" inputmode="numeric">
+				</label>
+				<label class="bkc-field-inline">
+					<span class="bkc-field-label"><?php p($l->t('Pages per day')); ?></span>
+					<input id="bkc-goal-pages" class="bkc-input bkc-input-small" type="number" min="0" max="10000" inputmode="numeric">
+				</label>
+				<label class="bkc-field-inline">
+					<span class="bkc-field-label"><?php p($l->t('Books per year')); ?></span>
+					<input id="bkc-goal-books" class="bkc-input bkc-input-small" type="number" min="0" max="10000" inputmode="numeric">
+				</label>
+				<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save goals')); ?></button>
+			</div>
+			<div id="bkc-goals-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</div>
+</section>
+
+<section class="bkc-card">
+	<div class="bkc-card__header">
+		<div class="bkc-card__header-text">
+			<h2 class="bkc-card__title" id="bkc-log-heading" tabindex="-1"><?php p($l->t('Reading log')); ?></h2>
+		</div>
+		<div class="bkc-card__header-actions">
 			<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-add-session"><?php p($l->t('Add session')); ?></button>
 			<label class="bkc-field-inline">
 				<span class="bkc-sr-only"><?php p($l->t('Export format')); ?></span>
@@ -57,17 +67,21 @@
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-export-log"><?php p($l->t('Export')); ?></button>
 		</div>
 	</div>
-	<div id="bkc-log-empty" class="bkc-empty" hidden>
-		<h3><?php p($l->t('No reading sessions yet')); ?></h3>
-		<p><?php p($l->t('Time you spend reading is logged here automatically. You can also add a session by hand.')); ?></p>
+	<div class="bkc-card__body">
+		<div id="bkc-log-empty" class="bkc-empty" hidden>
+			<h3><?php p($l->t('No reading sessions yet')); ?></h3>
+			<p><?php p($l->t('Time you spend reading is logged here automatically. You can also add a session by hand.')); ?></p>
+		</div>
+		<div id="bkc-log-list" class="bkc-list" role="list"></div>
 	</div>
-	<div id="bkc-log-list" class="bkc-list" role="list"></div>
 </section>
 
 <section class="bkc-card">
-	<div class="bkc-card-header">
-		<h2 class="bkc-card-title"><?php p($l->t('Year in review')) ?></h2>
-		<div class="bkc-row">
+	<div class="bkc-card__header">
+		<div class="bkc-card__header-text">
+			<h2 class="bkc-card__title"><?php p($l->t('Year in review')) ?></h2>
+		</div>
+		<div class="bkc-card__header-actions">
 			<label class="bkc-field-inline">
 				<span class="bkc-sr-only"><?php p($l->t('Year')); ?></span>
 				<input id="bkc-review-year" class="bkc-input bkc-input-small" type="number" min="1970" max="3000" inputmode="numeric">
@@ -75,7 +89,9 @@
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-review-load"><?php p($l->t('Show')); ?></button>
 		</div>
 	</div>
-	<div id="bkc-review-result" class="bkc-list"></div>
+	<div class="bkc-card__body">
+		<div id="bkc-review-result" class="bkc-list"></div>
+	</div>
 </section>
 
 <dialog id="bkc-session-dialog" class="bkc-dialog" aria-labelledby="bkc-session-title">

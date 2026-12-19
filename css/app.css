@@ -23,6 +23,13 @@
 	margin-bottom: var(--bkc-space-3);
 }
 
+/* An empty live region is still a box: collapse it so it never leaves a
+   phantom band between real sections. */
+.bkc-status:empty {
+	min-height: 0;
+	margin: 0;
+}
+
 .bkc-search {
 	display: block;
 	min-width: min(18rem, 100%);
@@ -101,6 +108,15 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
+	/* The chapter controls are a different group than the always-visible
+	   actions; a rule makes that grouping visible instead of one long row. */
+	padding-inline-start: 12px;
+	border-inline-start: 1px solid var(--bkc-border);
+}
+
+.bkc-reader-title__chapter {
+	font-weight: 400;
+	color: var(--bkc-text-muted);
 }
 
 .bkc-reader-body {
@@ -369,8 +385,10 @@
 /* ---------- Collections ---------- */
 .bkc-collection-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
-	gap: var(--bkc-space-3);
+	/* auto-fit, not auto-fill: with three collections the cards share the row
+	   instead of leaving ghost tracks on the right. */
+	grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+	gap: var(--bkc-space-4);
 }
 
 .bkc-collection-card {
@@ -847,4 +865,495 @@
 	.bkc-filter-options__saved > * {
 		flex: 1 1 auto;
 	}
+}
+
+/* ---------- Book detail: keep compact controls compact ---------- */
+#content.app-bookcheck #app-content #bkc-book-status-select {
+	max-width: 18rem;
+	flex: 0 0 auto;
+}
+
+/* ---------- Conversion jobs: one calm row per job ---------- */
+.bkc-conversion-job {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--bkc-space-3);
+	padding: var(--bkc-space-2) var(--bkc-space-3);
+}
+
+/* ---------- Content rows: text left, actions right, never a wasted band ---------- */
+.bkc-media-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-3) var(--bkc-space-4);
+	align-items: flex-start;
+	justify-content: space-between;
+}
+
+.bkc-media-row__main {
+	flex: 1 1 20rem;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-1);
+}
+
+.bkc-media-row__main > p {
+	margin-block: 0;
+}
+
+.bkc-media-row__actions {
+	flex: 0 0 auto;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-2);
+	justify-content: flex-end;
+}
+
+.bkc-mt-0 {
+	margin-block: 0;
+}
+
+/* ---------- Reader: toolbar, progress, full-page mode ---------- */
+.bkc-reader-toolbar {
+	gap: var(--bkc-space-3);
+	padding-bottom: var(--bkc-space-2);
+	border-bottom: 1px solid var(--bkc-border);
+}
+
+.bkc-reader-toolbar__back {
+	white-space: nowrap;
+}
+
+.bkc-reader-toolbar__end {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--bkc-space-2);
+	margin-inline-start: auto;
+}
+
+.bkc-reader-title {
+	flex: 1 1 14rem;
+	min-width: 8rem;
+	overflow-wrap: anywhere;
+}
+
+.bkc-reader-progress {
+	display: flex;
+	align-items: center;
+	gap: var(--bkc-space-3);
+	margin: 0 0 var(--bkc-space-2);
+}
+
+.bkc-reader-progress__text {
+	font-size: var(--bkc-fs-sm);
+	color: var(--bkc-text-muted);
+	white-space: nowrap;
+}
+
+.bkc-reader-progress__track {
+	flex: 1 1 auto;
+	height: 8px;
+	accent-color: var(--bkc-primary);
+}
+
+.bkc-reader-toc-hint {
+	font-size: var(--bkc-fs-sm);
+	margin: var(--bkc-space-3) 0 0;
+}
+
+body.bkc-reader-focus #header,
+body.bkc-reader-focus #content #app-navigation {
+	display: none !important;
+}
+
+/* Take the content out of Nextcloud's grid entirely: hiding the navigation
+   alone leaves its column (and a wallpaper strip) behind. */
+body.bkc-reader-focus #content #app-content {
+	position: fixed !important;
+	inset: 0 !important;
+	z-index: 1000;
+	width: 100vw !important;
+	height: 100vh !important;
+	max-width: none !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	background: var(--bkc-bg-main, var(--color-main-background));
+	overflow: hidden;
+}
+
+body.bkc-reader-focus #content #app-content-wrapper,
+body.bkc-reader-focus #content .bkc-shell {
+	padding: 0 !important;
+	height: 100% !important;
+}
+
+body.bkc-reader-focus #content .bkc-page-header {
+	display: none !important;
+}
+
+body.bkc-reader-focus #content #bkc-main-content {
+	height: 100% !important;
+	gap: 0 !important;
+	overflow: hidden;
+}
+
+body.bkc-reader-focus #content .bkc-reader {
+	height: 100% !important;
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+}
+
+body.bkc-reader-focus #content .bkc-reader-toolbar {
+	padding: var(--bkc-space-2) var(--bkc-space-4);
+	border-bottom: 1px solid var(--bkc-border);
+	background: var(--bkc-bg-card);
+}
+
+body.bkc-reader-focus #content .bkc-reader-progress {
+	padding: 0 var(--bkc-space-4) var(--bkc-space-2);
+	margin: 0;
+}
+
+body.bkc-reader-focus #content .bkc-reader-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	align-items: stretch;
+}
+
+body.bkc-reader-focus #content .bkc-reader-frame-wrap {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+body.bkc-reader-focus #content .bkc-reader-frame {
+	flex: 1 1 auto;
+	height: auto;
+	min-height: 0;
+	border: 0;
+	border-radius: 0;
+}
+
+body.bkc-reader-focus #content .bkc-reader-toc {
+	max-height: none;
+	height: 100%;
+	border-radius: 0;
+}
+
+@media (max-width: 768.98px) {
+	.bkc-reader-toolbar__end {
+		margin-inline-start: 0;
+		width: 100%;
+		justify-content: flex-end;
+	}
+}
+
+/* ---------- Book overview (Calibre-inspired details) ---------- */
+.bkc-book-hero {
+	align-items: flex-start;
+}
+
+.bkc-book-hero__cover {
+	position: relative;
+	width: 200px;
+	max-width: 45vw;
+	aspect-ratio: 2 / 3;
+}
+
+.bkc-book-hero__cover img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.bkc-book-hero__cover-fallback {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	color: var(--bkc-text-muted);
+	background: var(--bkc-surface-soft);
+}
+
+.bkc-book-hero__cover-icon {
+	width: 64px;
+	height: 64px;
+}
+
+.bkc-book-hero__info {
+	gap: var(--bkc-space-3);
+}
+
+.bkc-book-hero__info > p {
+	margin: 0;
+}
+
+.bkc-book-hero__title {
+	margin: 0;
+	font-size: 1.5rem;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+}
+
+.bkc-book-hero__series {
+	margin: 0;
+	font-weight: 600;
+	color: var(--bkc-text-muted);
+}
+
+.bkc-book-hero__progress {
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-1);
+	width: 100%;
+	max-width: 32rem;
+}
+
+.bkc-book-hero__progress progress {
+	width: 100%;
+	height: 8px;
+	accent-color: var(--bkc-primary);
+}
+
+.bkc-book-actions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-2);
+}
+
+.bkc-book-description {
+	white-space: pre-line;
+	max-width: 72ch;
+	margin: 0;
+}
+
+.bkc-book-description.is-clamped {
+	display: -webkit-box;
+	-webkit-line-clamp: 6;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.bkc-book-identifier,
+.bkc-book-format {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 10px;
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-pill);
+	background: var(--bkc-surface);
+	font-size: var(--bkc-fs-sm);
+}
+
+#bkc-book-meta {
+	margin: 0;
+}
+
+#bkc-book-description-more {
+	align-self: flex-start;
+}
+
+/* Native progress: give it a real track and fill in both engines. */
+#bkc-book-progress-bar,
+.bkc-reader-progress__track {
+	appearance: none;
+	-webkit-appearance: none;
+	border: 0;
+	border-radius: var(--bkc-radius-pill);
+	overflow: hidden;
+	background: var(--bkc-surface-soft);
+}
+
+#bkc-book-progress-bar {
+	height: 8px;
+	flex: 0 0 auto;
+}
+
+.bkc-reader-progress__track {
+	height: 8px;
+}
+
+#bkc-book-progress-bar::-webkit-progress-bar,
+.bkc-reader-progress__track::-webkit-progress-bar {
+	background: var(--bkc-surface-soft);
+}
+
+#bkc-book-progress-bar::-webkit-progress-value,
+.bkc-reader-progress__track::-webkit-progress-value {
+	background: var(--bkc-primary);
+	border-radius: var(--bkc-radius-pill);
+}
+
+#bkc-book-progress-bar::-moz-progress-bar,
+.bkc-reader-progress__track::-moz-progress-bar {
+	background: var(--bkc-primary);
+	border-radius: var(--bkc-radius-pill);
+}
+
+/* ---------- Merge duplicates dialog ---------- */
+.bkc-merge-fieldset {
+	border: 0;
+	padding: 0;
+	margin: 0;
+	min-width: 0;
+}
+
+.bkc-merge-choices {
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-2);
+}
+
+.bkc-merge-choice {
+	display: flex;
+	gap: var(--bkc-space-2);
+	align-items: flex-start;
+	padding: var(--bkc-space-2) var(--bkc-space-3);
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-md);
+	background: var(--bkc-surface);
+	cursor: pointer;
+	min-height: var(--bkc-touch);
+	box-sizing: border-box;
+}
+
+.bkc-merge-choice:has(input:checked) {
+	border-color: var(--bkc-primary);
+	background: var(--bkc-tint-info);
+}
+
+.bkc-merge-preview {
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-md);
+	padding: var(--bkc-space-3);
+	background: var(--bkc-surface-soft);
+	font-size: var(--bkc-fs-sm);
+}
+
+.bkc-merge-preview__list {
+	margin: 0;
+	padding-inline-start: 1.2em;
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-1);
+}
+
+/* ---------- Duplicates review groups ---------- */
+.bkc-dupes-group {
+	padding: var(--bkc-space-4);
+}
+
+.bkc-dupes-group__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--bkc-space-2) var(--bkc-space-3);
+}
+
+.bkc-dupes-group__head-main {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--bkc-space-2) var(--bkc-space-3);
+	min-width: 0;
+}
+
+.bkc-dupes-group__title {
+	margin: 0;
+	font-size: var(--bkc-fs-lg);
+	font-weight: 700;
+	line-height: var(--bkc-line-tight);
+	overflow-wrap: anywhere;
+}
+
+.bkc-dupes-group__evidence {
+	margin: var(--bkc-space-2) 0 0;
+}
+
+.bkc-dupes-group__list {
+	margin-top: var(--bkc-space-3);
+	gap: 0;
+}
+
+.bkc-dupes-book {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-1);
+}
+
+/* ---------- Get the App page ---------- */
+.bkc-get-app__eyebrow {
+	margin: 0 0 var(--bkc-space-1);
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	font-size: var(--bkc-fs-xs);
+	font-weight: 700;
+	color: var(--bkc-text-muted);
+}
+
+.bkc-get-app__section-title {
+	margin-top: var(--bkc-space-2);
+}
+
+.bkc-get-app__features {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+	gap: var(--bkc-space-3);
+}
+
+.bkc-get-app__feature {
+	display: flex;
+	gap: var(--bkc-space-3);
+	align-items: flex-start;
+	padding: var(--bkc-space-3);
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-md);
+	background: var(--bkc-surface);
+}
+
+.bkc-get-app__icon {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	border-radius: var(--bkc-radius-md);
+	background: var(--bkc-surface-soft);
+	color: var(--bkc-primary);
+}
+
+.bkc-get-app__feature-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.bkc-get-app__feature-title {
+	font-weight: 600;
+}
+
+.bkc-get-app__feature-hint {
+	color: var(--bkc-text-muted);
+	font-size: var(--bkc-fs-sm);
+}
+
+.bkc-get-app__store {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--bkc-space-2);
 }

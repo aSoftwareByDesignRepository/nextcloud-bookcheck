@@ -1,56 +1,64 @@
 <?php declare(strict_types=1); $isAppAdmin = !empty($_['isAppAdmin']); ?>
 <section class="bkc-card">
-	<div class="bkc-card-header">
-		<div>
-			<h2 class="bkc-card-title"><?php p($l->t('Book requests')); ?></h2>
-			<p class="bkc-muted"><?php p($l->t('Ask for a book you are missing and follow its progress. Requests work without any external source: a moderator can fulfill one from your library.')); ?></p>
+	<div class="bkc-card__header">
+		<div class="bkc-card__header-text">
+			<h2 class="bkc-card__title"><?php p($l->t('Book requests')); ?></h2>
+			<p class="bkc-card__lead"><?php p($l->t('Ask for a book you are missing and follow its progress. Requests work without any external source: a moderator can fulfill one from your library.')); ?></p>
 		</div>
-		<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-new-request"><?php p($l->t('New request')); ?></button>
+		<div class="bkc-card__header-actions">
+			<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-new-request"><?php p($l->t('New request')); ?></button>
+		</div>
 	</div>
-	<section class="bkc-card bkc-filter-panel" aria-labelledby="bkc-requests-filter-title">
-		<header class="bkc-filter-panel__head">
-			<h2 id="bkc-requests-filter-title"><?php p($l->t('Filter requests')); ?></h2>
-			<p class="bkc-filter-panel__intro"><?php p($l->t('Choose a status and whose requests to show, then apply.')); ?></p>
-		</header>
-		<div class="bkc-filter-panel__body">
-	<form class="bkc-filter-panel__form" id="bkc-requests-filter" role="search" aria-label="<?php p($l->t('Filter requests')); ?>">
-		<div class="bkc-filter-grid">
-			<label class="bkc-filter-field">
-				<span class="bkc-filter-field__label"><?php p($l->t('Status')); ?></span>
-				<select id="bkc-requests-state" class="bkc-input">
-					<option value=""><?php p($l->t('All statuses')); ?></option>
-				</select>
-			</label>
-			<?php if ($isAppAdmin): ?>
-			<label class="bkc-filter-field">
-				<span class="bkc-filter-field__label"><?php p($l->t('Who')); ?></span>
-				<select id="bkc-requests-scope" class="bkc-input">
-					<option value="mine"><?php p($l->t('My requests')); ?></option>
-					<option value="all"><?php p($l->t('All requests')); ?></option>
-				</select>
-			</label>
-			<?php endif; ?>
-			<div class="bkc-filter-field bkc-filter-field--actions">
-				<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Apply')); ?></button>
-				<button type="reset" class="bkc-btn bkc-btn--secondary"><?php p($l->t('Clear')); ?></button>
+</section>
+
+<section class="bkc-card bkc-filter-panel" aria-labelledby="bkc-requests-filter-title">
+	<header class="bkc-filter-panel__head">
+		<h2 id="bkc-requests-filter-title"><?php p($l->t('Filter requests')); ?></h2>
+		<p class="bkc-filter-panel__intro"><?php p($l->t('Choose a status and whose requests to show, then apply.')); ?></p>
+	</header>
+	<div class="bkc-filter-panel__body">
+		<form class="bkc-filter-panel__form" id="bkc-requests-filter" role="search" aria-label="<?php p($l->t('Filter requests')); ?>">
+			<div class="bkc-filter-grid">
+				<label class="bkc-filter-field">
+					<span class="bkc-filter-field__label"><?php p($l->t('Status')); ?></span>
+					<select id="bkc-requests-state" class="bkc-input">
+						<option value=""><?php p($l->t('All statuses')); ?></option>
+					</select>
+				</label>
+				<?php if ($isAppAdmin): ?>
+				<label class="bkc-filter-field">
+					<span class="bkc-filter-field__label"><?php p($l->t('Who')); ?></span>
+					<select id="bkc-requests-scope" class="bkc-input">
+						<option value="mine"><?php p($l->t('My requests')); ?></option>
+						<option value="all"><?php p($l->t('All requests')); ?></option>
+					</select>
+				</label>
+				<?php endif; ?>
+				<div class="bkc-filter-field bkc-filter-field--actions">
+					<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Apply')); ?></button>
+					<button type="reset" class="bkc-btn bkc-btn--secondary"><?php p($l->t('Clear')); ?></button>
+				</div>
 			</div>
-		</div>
-	</form>
-		</div>
-	</section>
-	<div id="bkc-requests-status" class="bkc-status" role="status" aria-live="polite" tabindex="-1"></div>
-	<div id="bkc-requests-loading" class="bkc-loading"><?php p($l->t('Loading requests…')); ?></div>
-	<div id="bkc-requests-empty" class="bkc-empty-state" hidden>
-		<h3 class="bkc-empty-state__title"><?php p($l->t('No requests yet')); ?></h3>
-		<p class="bkc-empty-state__text"><?php p($l->t('When you ask for a book, it shows up here with its progress.')); ?></p>
-		<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-new-request-empty"><?php p($l->t('New request')); ?></button>
+		</form>
 	</div>
-	<div id="bkc-requests-error" class="bkc-empty" hidden>
-		<h3><?php p($l->t('Could not load requests')); ?></h3>
-		<p id="bkc-requests-error-message"><?php p($l->t('Something went wrong. Try again.')); ?></p>
-		<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-requests-retry"><?php p($l->t('Try again')); ?></button>
+</section>
+
+<section class="bkc-card">
+	<div class="bkc-card__body">
+		<div id="bkc-requests-status" class="bkc-status" role="status" aria-live="polite" tabindex="-1"></div>
+		<div id="bkc-requests-loading" class="bkc-loading"><?php p($l->t('Loading requests…')); ?></div>
+		<div id="bkc-requests-empty" class="bkc-empty-state" hidden>
+			<h3 class="bkc-empty-state__title"><?php p($l->t('No requests yet')); ?></h3>
+			<p class="bkc-empty-state__text"><?php p($l->t('When you ask for a book, it shows up here with its progress.')); ?></p>
+			<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-new-request-empty"><?php p($l->t('New request')); ?></button>
+		</div>
+		<div id="bkc-requests-error" class="bkc-empty" hidden>
+			<h3><?php p($l->t('Could not load requests')); ?></h3>
+			<p id="bkc-requests-error-message"><?php p($l->t('Something went wrong. Try again.')); ?></p>
+			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-requests-retry"><?php p($l->t('Try again')); ?></button>
+		</div>
+		<div id="bkc-requests-list" class="bkc-list" role="list"></div>
 	</div>
-	<div id="bkc-requests-list" class="bkc-list" role="list"></div>
 </section>
 
 <dialog id="bkc-request-create-dialog" class="bkc-dialog" aria-labelledby="bkc-request-create-title" aria-describedby="bkc-request-create-text">

@@ -18,7 +18,7 @@ if (is_file($pageFile)) {
 } else {
 	?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Page not found')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Page not found')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('This page is not available.')); ?></p>
 	</section>
 	<?php

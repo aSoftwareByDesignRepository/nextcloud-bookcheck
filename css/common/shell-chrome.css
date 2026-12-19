@@ -411,6 +411,12 @@
 	gap: var(--bkc-space-3);
 	margin-bottom: var(--bkc-space-5);
 }
+/* Inside <main> the flex gap already separates the header from the first
+   section; the standalone margin would double the spacing. Kept scoped so
+   apps still on the old structure keep their exact layout. */
+#bkc-main-content > .bkc-page-header {
+	margin-bottom: 0;
+}
 #app-content.bkc-app .bkc-breadcrumb {
 	font-size: var(--bkc-fs-sm);
 	line-height: var(--bkc-line-tight);
@@ -893,6 +899,17 @@
 #content.app-bookcheck #app-content [class*="bkc-"][class*="grid"] > .bkc-card,
 #app-content.bkc-app [class*="bkc-"][class*="grid"] > .bkc-card + .bkc-card {
 	margin-top: 0;
+}
+/* The main column is itself a gap-managed stack (flex + gap). A child's own
+   block margin would double that gap (24 gap + 24 margin = 48, and 64 after a
+   filter panel carrying its own margins), so the stack owns the rhythm. */
+#content.app-bookcheck #app-content #bkc-main-content > *:not(:modal) {
+	margin-block: 0;
+}
+/* Same rule one level down: a card body is a gap-managed column, so a direct
+   child's own block margin would double the gap (e.g. list-head 12 + gap 16). */
+#content.app-bookcheck #app-content .bkc-card__body > *:not(:modal) {
+	margin-block: 0;
 }
 #app-content.bkc-app .compliance-dashboard__status .bkc-callout {
 	margin-bottom: 0;

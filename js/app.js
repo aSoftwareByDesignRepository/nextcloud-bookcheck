@@ -46,8 +46,10 @@
 	function errorText(err) {
 		var data = err && err.data ? err.data : null;
 		var code = data && typeof data.error === 'string' ? data.error : '';
+		var message = data && typeof data.message === 'string' ? data.message.trim() : '';
+		// A specific human sentence from the server beats the generic code text.
+		if (message !== '' && /[ .]/.test(message) && message.length > 8) { return t(message); }
 		if (code && ERROR_TEXT[code]) { return t(ERROR_TEXT[code]); }
-		if (data && typeof data.message === 'string' && data.message !== '') { return t(data.message); }
 		if (err && err.status === 429) { return t('Too many requests. Wait a moment and try again.'); }
 		if (err && err.status === 401) { return t('Your session has expired. Reload the page and sign in again.'); }
 		if (err && err.status === 403) { return t('You do not have permission to do that.'); }
@@ -155,6 +157,21 @@
 		return (count === 1 ? singular : pluralForm).replace('%n', String(count));
 	}
 
+	/**
+	 * A cover that failed or is a degenerate pixel (1x1 "covers" exist in the
+	 * wild and stretch into giant colour blocks) is treated as missing.
+	 */
+	function bindCover(img, placeholder) {
+		function fail() {
+			img.hidden = true;
+			if (placeholder) { placeholder.hidden = false; }
+		}
+		img.addEventListener('error', fail);
+		img.addEventListener('load', function () {
+			if (img.naturalWidth < 16 || img.naturalHeight < 16) { fail(); }
+		});
+	}
+
 	async function download(url, fallbackName) {
 		var res = await fetch(url, {
 			credentials: 'same-origin',
@@ -178,6 +195,12 @@
 	// Nextcloud shell; close the top-most open dialog explicitly.
 	document.addEventListener('keydown', function (ev) {
 		if (ev.key !== 'Escape') { return; }
+		// A popover/menu inside the dialog owns Escape first (kebab menus,
+		// listboxes). Closing the dialog under it would strand the user.
+		var target = ev.target;
+		if (target && target.closest && target.closest('[role="menu"], [role="listbox"], .bkc-kebab-menu')) {
+			return;
+		}
 		var openDialogs = document.querySelectorAll('dialog[open]');
 		if (!openDialogs.length) { return; }
 		ev.preventDefault();
@@ -198,5 +221,5 @@
 		try { window.CheckFocusPreservation.install(); } catch (e) {}
 	}
 
-	window.BKC = { boot: boot, api: api, el: el, t: t, esc: esc, show: show, setText: setText, plural: plural, download: download, statusLabel: statusLabel, statusBadge: statusBadge, badge: badge, errorText: errorText };
+	window.BKC = { boot: boot, api: api, el: el, t: t, esc: esc, show: show, setText: setText, plural: plural, download: download, statusLabel: statusLabel, statusBadge: statusBadge, badge: badge, errorText: errorText, bindCover: bindCover };
 })();

@@ -312,7 +312,8 @@ class ApiController extends Controller {
 			$status = ScalarValue::string($this->request->getParam('status', 'reading'));
 			$client = ScalarValue::string($this->request->getParam('client', 'web'));
 			$baseVersion = $this->optionalIntParam('baseVersion');
-			$progress = $this->progress->saveProgress($this->uid(), $bookId, $locator, $percent, $status, $client, $baseVersion);
+			$manual = $this->request->getParam('manual') === '1' || $this->request->getParam('manual') === true;
+			$progress = $this->progress->saveProgress($this->uid(), $bookId, $locator, $percent, $status, $client, $baseVersion, $manual);
 			return ['progress' => $progress];
 		});
 	}

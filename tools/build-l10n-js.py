@@ -30,6 +30,7 @@ PLURAL_PAIRS = {
     '%n rule': '%n rules',
     '%n entry': '%n entries',
     '%n book matches': '%n books match',
+    '%n page': '%n pages',
 }
 # German forms for one/other (German plural rule: n != 1).
 DE_PLURALS = {
@@ -39,6 +40,7 @@ DE_PLURALS = {
     '%n rule': ['%n Regel', '%n Regeln'],
     '%n entry': ['%n Eintrag', '%n Einträge'],
     '%n book matches': ['%n Buch passt', '%n Bücher passen'],
+    '%n page': ['%n Seite', '%n Seiten'],
 }
 # Nextcloud plural formula per language (same one/other rule for en and de).
 PLURAL_FORMULA = 'nplurals=2; plural=(n != 1);'

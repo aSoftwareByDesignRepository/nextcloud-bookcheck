@@ -12,6 +12,7 @@ use OCA\BookCheck\Middleware\Attribute\Throttle;
 use OCA\BookCheck\Service\BookService;
 use OCA\BookCheck\Service\CollectionService;
 use OCA\BookCheck\Service\LibraryService;
+use OCA\BookCheck\Service\MergeService;
 use OCA\BookCheck\Support\ScalarValue;
 use OCA\BookCheck\Util\BulkMetadataEdit;
 use OCA\BookCheck\Util\ReadingStatus;
@@ -35,6 +36,7 @@ class BookActionsController extends Controller {
 		private BookService $books,
 		private LibraryService $libraries,
 		private CollectionService $collections,
+		private MergeService $merges,
 		private LoggerInterface $logger,
 		private ?string $userId,
 	) {
@@ -156,6 +158,47 @@ class BookActionsController extends Controller {
 				'scans' => array_values($scans),
 			];
 		});
+	}
+
+	#[NoAdminRequired]
+	public function previewMerge(int $bookId): DataResponse {
+		return $this->wrap(fn() => $this->merges->preview($this->uid(), $bookId, $this->dropBookIds()));
+	}
+
+	/**
+	 * One-way door: deletes the dropped records from BookCheck after moving
+	 * their data. Requires the typed confirmation, enforced server-side too.
+	 */
+	#[NoAdminRequired]
+	#[Throttle(bucket: 'book-merge', userLimit: 10, userPeriod: 60, ipLimit: 20, ipPeriod: 60)]
+	public function merge(int $bookId): DataResponse {
+		return $this->wrap(function () use ($bookId) {
+			$confirm = ScalarValue::string($this->request->getParam('confirm', ''));
+			if ($confirm !== 'MERGE') {
+				throw new ValidationException('Type MERGE to confirm that the other records are removed.', ['confirm' => 'invalid']);
+			}
+			return $this->merges->merge($this->uid(), $bookId, $this->dropBookIds());
+		});
+	}
+
+	/** @return list<int> */
+	private function dropBookIds(): array {
+		$raw = $this->request->getParam('dropBookIds');
+		if (is_string($raw) && $raw !== '') {
+			$raw = explode(',', $raw);
+		}
+		if (!is_array($raw)) {
+			throw new ValidationException('Choose at least one duplicate record to merge.', ['dropBookIds' => 'required']);
+		}
+		$ids = [];
+		foreach ($raw as $value) {
+			if (is_int($value)) {
+				$ids[] = $value;
+			} elseif (is_string($value) && ctype_digit($value)) {
+				$ids[] = (int)$value;
+			}
+		}
+		return $ids;
 	}
 
 	/**

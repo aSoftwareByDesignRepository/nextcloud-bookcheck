@@ -61,7 +61,7 @@ class BookService {
 	/** @return array<string,mixed> */
 	public function getBook(string $userId, int $bookId): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('b.*', 'm.scan_status', 'm.scan_error', 'm.cover_file_id', 'm.etag', 'm.mime', 'm.size', 'm.series', 'm.series_index')
+		$qb->select('b.*', 'm.scan_status', 'm.scan_error', 'm.cover_file_id', 'm.etag', 'm.mime', 'm.size', 'm.series', 'm.series_index', 'm.language', 'm.publisher', 'm.published_at', 'm.description', 'm.identifiers_json', 'm.page_count')
 			->from(Schema::USER_BOOKS, 'b')
 			->leftJoin('b', Schema::FILE_META, 'm', $qb->expr()->eq('b.file_meta_id', 'm.id'))
 			->where($qb->expr()->eq('b.id', $qb->createNamedParameter($bookId, IQueryBuilder::PARAM_INT)))
@@ -271,7 +271,36 @@ class BookService {
 			'size' => isset($row['size']) ? (int)$row['size'] : null,
 			'createdAt' => (int)$row['created_at'],
 			'updatedAt' => (int)$row['updated_at'],
+			'language' => isset($row['language']) && $row['language'] !== '' ? (string)$row['language'] : null,
+			'publisher' => isset($row['publisher']) && $row['publisher'] !== '' ? (string)$row['publisher'] : null,
+			'publishedAt' => isset($row['published_at']) && $row['published_at'] !== '' ? (string)$row['published_at'] : null,
+			'description' => isset($row['description']) && $row['description'] !== '' ? (string)$row['description'] : null,
+			'pageCount' => isset($row['page_count']) && $row['page_count'] !== null ? (int)$row['page_count'] : null,
+			'identifiers' => $this->decodeIdentifiers($row['identifiers_json'] ?? null),
 		];
+	}
+
+	/**
+	 * @return list<array{type:string,value:string,verified:bool}>
+	 */
+	private function decodeIdentifiers(mixed $json): array {
+		$decoded = is_string($json) ? json_decode($json, true) : null;
+		if (!is_array($decoded)) {
+			return [];
+		}
+		$out = [];
+		foreach ($decoded as $item) {
+			if (!is_array($item)) {
+				continue;
+			}
+			$type = isset($item['type']) && is_string($item['type']) ? $item['type'] : 'id';
+			$value = $item['normalizedValue'] ?? $item['rawValue'] ?? null;
+			if (!is_string($value) || trim($value) === '') {
+				continue;
+			}
+			$out[] = ['type' => $type, 'value' => trim($value), 'verified' => (bool)($item['verified'] ?? false)];
+		}
+		return array_slice($out, 0, 20);
 	}
 
 	/**
@@ -313,12 +342,14 @@ class BookService {
 			$qb->set('authors_json', $qb->createNamedParameter(json_encode($authors, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
 			$changed = true;
 		}
+		$syncProgressStatus = null;
 		if (array_key_exists('status', $fields)) {
 			$status = is_string($fields['status']) ? $fields['status'] : '';
 			if (!ReadingStatus::isValid($status)) {
 				throw new ValidationException('Choose a valid reading status.', ['status' => 'invalid']);
 			}
 			$qb->set('status', $qb->createNamedParameter($status));
+			$syncProgressStatus = $status;
 			$changed = true;
 		}
 		if (!$changed) {
@@ -328,6 +359,16 @@ class BookService {
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($bookId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
 		$qb->executeStatement();
+		if ($syncProgressStatus !== null) {
+			// One status, two tables: a metadata edit must not leave the reader
+			// (progress) on a different status than the library card.
+			$progress = $this->db->getQueryBuilder();
+			$progress->update(Schema::PROGRESS)
+				->set('status', $progress->createNamedParameter($syncProgressStatus))
+				->where($progress->expr()->eq('book_id', $progress->createNamedParameter($bookId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+				->andWhere($progress->expr()->eq('user_id', $progress->createNamedParameter($userId)));
+			$progress->executeStatement();
+		}
 		return $this->getBook($userId, $bookId);
 	}
 

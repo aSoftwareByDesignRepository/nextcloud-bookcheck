@@ -8,7 +8,9 @@ use OCA\BookCheck\AppInfo\Application;
 use OCA\BookCheck\Service\AccessControlService;
 use OCA\BookCheck\Service\BookService;
 use OCA\BookCheck\Service\LibraryService;
+use OCA\BookCheck\Service\SettingsSectionCatalog;
 use OCA\BookCheck\Service\SettingsService;
+use OCA\BookCheck\Support\MobileAppLinks;
 use OCA\BookCheck\Support\AssetRegistrar;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -31,6 +33,8 @@ class PageController extends Controller {
 		private BookService $books,
 		private IInitialState $initialState,
 		private IConfig $config,
+		private SettingsSectionCatalog $settingsSections,
+		private MobileAppLinks $mobileAppLinks,
 		private ?string $userId,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -109,37 +113,32 @@ class PageController extends Controller {
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	public function getTheApp(): TemplateResponse {
+		$l = $this->l10nFactory->get(Application::APP_ID);
+		return $this->page('get-the-app', $l->t('Get the App'), 'get-the-app', $l->t('Official companion app'), [], [
+			'listed' => $this->mobileAppLinks->playListed(),
+			'playStoreUrl' => (string)($this->mobileAppLinks->playStoreUrl() ?? ''),
+			'appsPageUrl' => $this->mobileAppLinks->appsPageUrl($l->getLanguageCode()),
+		]);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function settings(string $section): TemplateResponse {
 		$l = $this->l10nFactory->get(Application::APP_ID);
-		$allowed = ['reading', 'library', 'dock', 'metadata', 'conversion', 'opds', 'kobo', 'koreader', 'hardcover', 'email', 'requests', 'ai', 'agent', 'sharing', 'access', 'privacy'];
-		if (!in_array($section, $allowed, true)) {
-			$section = 'library';
+		if (!$this->settingsSections->isSection($section)) {
+			$section = SettingsSectionCatalog::DEFAULT_SECTION;
 		}
 		$uid = (string)($this->userId ?? '');
 		$isAppAdmin = $uid !== '' && $this->access->isAppAdmin($uid);
-		$adminSections = ['dock', 'metadata', 'conversion', 'opds', 'kobo', 'koreader', 'hardcover', 'email', 'requests', 'ai', 'agent', 'sharing', 'access'];
-		if (in_array($section, $adminSections, true) && !$isAppAdmin) {
-			return $this->page('settings', $l->t('Settings'), 'settings', '', ['view' => 'settings', 'section' => 'access_denied'], ['settingsSection' => $section, 'isAppAdmin' => false, 'accessDenied' => true]);
+		if ($this->settingsSections->requiresAdmin($section) && !$isAppAdmin) {
+			return $this->page('settings', $l->t('Settings'), 'settings', '', ['view' => 'settings', 'section' => $section], [
+				'settingsSection' => $section,
+				'isAppAdmin' => false,
+				'accessDenied' => true,
+			]);
 		}
-		$titles = [
-			'reading' => $l->t('Reading'),
-			'library' => $l->t('Library'),
-			'dock' => $l->t('Library Dock'),
-			'metadata' => $l->t('Metadata'),
-			'conversion' => $l->t('Conversion'),
-			'opds' => $l->t('OPDS'),
-			'kobo' => $l->t('Kobo'),
-			'koreader' => $l->t('KOReader'),
-			'hardcover' => $l->t('Hardcover'),
-			'email' => $l->t('Email'),
-			'requests' => $l->t('Book requests'),
-			'ai' => $l->t('AI'),
-			'agent' => $l->t('AI access (MCP)'),
-			'sharing' => $l->t('Sharing'),
-			'access' => $l->t('Access'),
-			'privacy' => $l->t('Privacy'),
-		];
-		return $this->page('settings', $l->t('Settings'), 'settings', (string)($titles[$section] ?? ''), ['view' => 'settings', 'section' => $section], [
+		return $this->page('settings', $l->t('Settings'), 'settings', $this->settingsSections->help($l, $section), ['view' => 'settings', 'section' => $section], [
 			'settingsSection' => $section,
 			'isAppAdmin' => $isAppAdmin,
 		]);
@@ -154,7 +153,8 @@ class PageController extends Controller {
 	 */
 	private function page(string $pageId, string $title, string $template, string $help, array $boot = [], array $templateParams = []): TemplateResponse {
 		$l = $this->l10nFactory->get(Application::APP_ID);
-		AssetRegistrar::register($template);
+		$pageScript = basename($template);
+		AssetRegistrar::register(is_file(__DIR__ . '/../../js/pages/' . $pageScript . '.js') ? $pageScript : '');
 
 		$uid = (string)($this->userId ?? '');
 		$isAppAdmin = $uid !== '' && $this->access->isAppAdmin($uid);
@@ -171,17 +171,25 @@ class PageController extends Controller {
 			['label' => $l->t('Discover'), 'items' => [
 				$this->navItem('requests', $l->t('Book requests'), $l->t('Ask for books'), $this->urlGenerator->linkToRoute('bookcheck.page.requests'), 'inbox', $pageId === 'requests'),
 			]],
+			['label' => $l->t('Account'), 'items' => [
+				$this->navItem('get-the-app', $l->t('Get the App'), $l->t('The mobile companion'), $this->urlGenerator->linkToRoute('bookcheck.page.getTheApp'), 'download', $pageId === 'get-the-app'),
+			]],
 		];
 
 		$settingsNav = [];
-		$settingsNav[] = $this->navItem(
-			'settings',
-			$l->t('Settings'),
-			$l->t('Reading, libraries and administration'),
-			$this->urlGenerator->linkToRoute('bookcheck.page.settings', ['section' => 'reading']),
-			'settings',
-			$pageId === 'settings'
-		);
+		foreach (SettingsSectionCatalog::SECTIONS as $sectionId) {
+			if ($this->settingsSections->requiresAdmin($sectionId) && !$isAppAdmin) {
+				continue;
+			}
+			$settingsNav[] = $this->navItem(
+				'settings-' . $sectionId,
+				$this->settingsSections->navLabel($l, $sectionId),
+				'',
+				$this->urlGenerator->linkToRoute('bookcheck.page.settings', ['section' => $sectionId]),
+				'settings',
+				$pageId === 'settings' && $settingsSection === $sectionId
+			);
+		}
 
 		$pageIcons = [
 			'library' => 'library',
@@ -192,6 +200,7 @@ class PageController extends Controller {
 			'highlights' => 'marker',
 			'statistics' => 'reports',
 			'requests' => 'inbox',
+			'get-the-app' => 'download',
 			'settings' => 'settings',
 		];
 
@@ -214,27 +223,12 @@ class PageController extends Controller {
 			$timezone = date_default_timezone_get();
 		}
 
-		$topicLabels = [
-			'reading' => $l->t('Reading'),
-			'library' => $l->t('Library'),
-			'privacy' => $l->t('Privacy'),
-		];
-		if ($isAppAdmin) {
-			$topicLabels += [
-				'access' => $l->t('Access'),
-					'sharing' => $l->t('Sharing'),
-				'dock' => $l->t('Library Dock'),
-				'metadata' => $l->t('Metadata'),
-				'conversion' => $l->t('Conversion'),
-				'opds' => $l->t('OPDS'),
-				'kobo' => $l->t('Kobo'),
-				'koreader' => $l->t('KOReader'),
-				'hardcover' => $l->t('Hardcover'),
-				'email' => $l->t('Email'),
-				'requests' => $l->t('Book requests'),
-				'ai' => $l->t('AI'),
-				'agent' => $l->t('AI access (MCP)'),
-			];
+		$topicLabels = [];
+		foreach (SettingsSectionCatalog::SECTIONS as $sectionId) {
+			if ($this->settingsSections->requiresAdmin($sectionId) && !$isAppAdmin) {
+				continue;
+			}
+			$topicLabels[$sectionId] = $this->settingsSections->label($l, $sectionId);
 		}
 		$topicUrls = [];
 		foreach (array_keys($topicLabels) as $topicId) {

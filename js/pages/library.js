@@ -26,6 +26,7 @@
 	var offset = 0;
 	var PAGE = 100;
 	var listSeq = 0;
+	var libraries = [];
 
 	function t(s) { return B.t(s); }
 	function setStatus(msg) { if (statusEl) statusEl.textContent = msg || ''; }
@@ -58,6 +59,7 @@
 		placeholder.hidden = true;
 		coverWrap.appendChild(cover);
 		coverWrap.appendChild(placeholder);
+		B.bindCover(cover, placeholder);
 		var key = String(book.id);
 		var check = B.el('input', {
 			type: 'checkbox',
@@ -102,6 +104,7 @@
 	async function loadLibraries() {
 		var data = await B.api('/api/v1/libraries');
 		var libs = (data && data.libraries) || [];
+		libraries = libs;
 		libsEl.innerHTML = '';
 		if (libs.length === 0) {
 			libsEl.appendChild(B.el('p', { className: 'bkc-muted', text: t('No library folders yet.') }));
@@ -109,10 +112,14 @@
 		}
 		libs.forEach(function (lib) {
 			libsEl.appendChild(B.el('div', { className: 'bkc-list-item', role: 'listitem' }, [
-				B.el('strong', { text: lib.name || t('Library') }),
-				B.el('div', { className: 'bkc-row' }, [
-					B.el('button', { className: 'bkc-btn bkc-btn--secondary', type: 'button', text: t('Scan now'), onClick: function () { scanLibrary(lib.id); } }),
-					B.el('button', { className: 'bkc-btn bkc-btn--danger', type: 'button', text: t('Remove'), onClick: function () { askRemove(lib); } })
+				B.el('div', { className: 'bkc-media-row' }, [
+					B.el('div', { className: 'bkc-media-row__main' }, [
+						B.el('strong', { text: lib.name || t('Library') })
+					]),
+					B.el('div', { className: 'bkc-media-row__actions' }, [
+						B.el('button', { className: 'bkc-btn bkc-btn--secondary', type: 'button', text: t('Scan now'), onClick: function () { scanLibrary(lib.id); } }),
+						B.el('button', { className: 'bkc-btn bkc-btn--danger', type: 'button', text: t('Remove'), onClick: function () { askRemove(lib); } })
+					])
 				])
 			]));
 		});
@@ -396,34 +403,167 @@
 	}
 
 	function duplicateGroup(group) {
+		var reasonLabels = {
+			fingerprint: t('Same file'),
+			identifier: t('Same identifier'),
+			title_author: t('Same title and author'),
+			fuzzy_title: t('Similar title')
+		};
+		var evidence = '';
+		if (group.reason === 'fingerprint') {
+			evidence = t('The same file is indexed twice.');
+		} else if (group.reason === 'identifier' && group.evidence) {
+			var split = String(group.evidence).split(':');
+			evidence = (split.length > 1 ? split[0].toUpperCase() + ' ' + split.slice(1).join(':') : String(group.evidence));
+		} else if (group.reason === 'fuzzy_title' && group.evidence) {
+			evidence = group.evidence + ' ' + t('similarity');
+		}
 		var rows = (group.books || []).map(function (book) {
+			var actions = B.el('div', { className: 'bkc-row' }, [
+				B.el('a', { className: 'bkc-btn bkc-btn--secondary', href: OC.generateUrl('/apps/bookcheck/book/' + book.id), text: t('Open') })
+			]);
+			var remove = async function () {
+				try {
+					await B.api('/api/v1/books/' + book.id, { method: 'DELETE' });
+					document.getElementById('bkc-duplicates-status').textContent = t('Removed from BookCheck.');
+					await loadDuplicates();
+					await loadBooks(true);
+				} catch (e) { document.getElementById('bkc-duplicates-status').textContent = e.message; }
+			};
+			if (window.CheckViewComponents && window.CheckViewComponents.kebabMenu) {
+				actions.appendChild(window.CheckViewComponents.kebabMenu({
+					className: 'bkc-kebab',
+					label: t('More actions'),
+					items: [{ id: 'remove', label: t('Remove from BookCheck'), danger: true, onPick: remove }]
+				}).el);
+			} else {
+				actions.appendChild(B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--danger', text: t('Remove'), onClick: remove }));
+			}
 			return B.el('div', { className: 'bkc-item-row' }, [
-				B.el('div', {}, [
+				B.el('div', { className: 'bkc-dupes-book' }, [
 					B.el('strong', { text: book.title || t('Untitled') }),
 					B.el('div', { className: 'bkc-muted', text: (book.authors || []).join(', ') }),
 					B.el('div', { className: 'bkc-row' }, [B.badge((book.format || '').toUpperCase(), 'neutral'), B.statusBadge(book.status)])
 				]),
-				B.el('div', { className: 'bkc-row' }, [
-					B.el('a', { className: 'bkc-btn bkc-btn--secondary', href: OC.generateUrl('/apps/bookcheck/book/' + book.id), text: t('Open') }),
-					B.el('button', {
-						type: 'button', className: 'bkc-btn bkc-btn--danger', text: t('Remove'),
-						onClick: async function () {
-							try {
-								await B.api('/api/v1/books/' + book.id, { method: 'DELETE' });
-								document.getElementById('bkc-duplicates-status').textContent = t('Removed from BookCheck.');
-								await loadDuplicates();
-								await loadBooks(true);
-							} catch (e) { document.getElementById('bkc-duplicates-status').textContent = e.message; }
-						}
-					})
-				])
+				actions
 			]);
 		});
-		return B.el('div', { className: 'bkc-list-item' }, [
-			B.el('h3', { className: 'bkc-card-title', text: group.title }),
-			B.el('div', { className: 'bkc-list' }, rows)
+		return B.el('div', { className: 'bkc-list-item bkc-dupes-group' }, [
+			B.el('div', { className: 'bkc-dupes-group__head' }, [
+				B.el('div', { className: 'bkc-dupes-group__head-main' }, [
+					B.el('h3', { className: 'bkc-dupes-group__title', text: group.title }),
+					B.badge(reasonLabels[group.reason] || t('Possible duplicate'), group.reason === 'fingerprint' ? 'danger' : group.reason === 'identifier' ? 'warning' : 'info')
+				]),
+				B.el('button', {
+					type: 'button', className: 'bkc-btn bkc-btn--secondary', text: t('Merge…'),
+					onClick: function () { openMergeDialog(group); }
+				})
+			]),
+			evidence ? B.el('p', { className: 'bkc-muted bkc-dupes-group__evidence', text: evidence }) : null,
+			B.el('div', { className: 'bkc-list bkc-dupes-group__list' }, rows)
 		]);
 	}
+
+	/* ---------------- merge duplicates (one-way door, preview + typed confirm) ---------------- */
+
+	var mergeState = { group: null, keepId: 0 };
+
+	function openMergeDialog(group) {
+		mergeState.group = group;
+		mergeState.keepId = group.books && group.books[0] ? group.books[0].id : 0;
+		document.getElementById('bkc-merge-confirm').value = '';
+		document.getElementById('bkc-merge-error').textContent = '';
+		renderMergeChoices();
+		loadMergePreview();
+		openDialog(document.getElementById('bkc-merge-dialog'));
+	}
+
+	function renderMergeChoices() {
+		var host = document.getElementById('bkc-merge-choices');
+		host.innerHTML = '';
+		(mergeState.group.books || []).forEach(function (book) {
+			var inputId = 'bkc-merge-keep-' + book.id;
+			var radio = B.el('input', {
+				type: 'radio', name: 'keepBookId', id: inputId, value: String(book.id),
+				onChange: function () { mergeState.keepId = book.id; loadMergePreview(); }
+			});
+			radio.checked = book.id === mergeState.keepId;
+			host.appendChild(B.el('label', { className: 'bkc-merge-choice', for: inputId }, [
+				radio,
+				B.el('span', {}, [
+					B.el('strong', { text: book.title || t('Untitled') }),
+					B.el('span', { className: 'bkc-muted', text: ' · ' + ((book.authors || []).join(', ') || String(book.format || '').toUpperCase()) })
+				])
+			]));
+		});
+	}
+
+	function dropIdsForMerge() {
+		return (mergeState.group.books || []).filter(function (b) { return b.id !== mergeState.keepId; }).map(function (b) { return b.id; });
+	}
+
+	async function loadMergePreview() {
+		var host = document.getElementById('bkc-merge-preview');
+		if (!host) return;
+		var drops = dropIdsForMerge();
+		if (!drops.length) { host.textContent = t('Nothing to merge.'); return; }
+		host.textContent = t('Checking what will move…');
+		try {
+			var data = await B.api('/api/v1/books/' + mergeState.keepId + '/merge/preview?dropBookIds=' + drops.join(','));
+			renderMergePreview(data);
+		} catch (e) { host.textContent = e.message || t('Could not check the merge.'); }
+	}
+
+	function renderMergePreview(data) {
+		var host = document.getElementById('bkc-merge-preview');
+		host.innerHTML = '';
+		var m = data.totals || {};
+		var list = B.el('ul', { className: 'bkc-merge-preview__list' });
+		host.appendChild(list);
+		function add(text) { list.appendChild(B.el('li', { text: text })); }
+		add(t('Keeping:') + ' ' + (data.keep ? data.keep.title : ''));
+		if ((m.newFormats || []).length) { add(t('New formats:') + ' ' + m.newFormats.join(', ')); }
+		add(t('Notes moved:') + ' ' + (m.annotationsMoved || 0));
+		if (m.duplicateAnnotations) { add(t('Identical notes skipped:') + ' ' + m.duplicateAnnotations); }
+		if (m.duplicateFiles) { add(t('Identical files skipped:') + ' ' + m.duplicateFiles); }
+		add(t('Sessions moved:') + ' ' + (m.sessionsMoved || 0));
+		if (m.conversionJobsMoved) { add(t('Conversion jobs moved:') + ' ' + m.conversionJobsMoved); }
+		if (m.requestsMoved) { add(t('Requests updated:') + ' ' + m.requestsMoved); }
+		add(t('Collection entries moved:') + ' ' + (m.collectionItemsMoved || 0));
+		if (m.collectionCollisions) { add(t('Collection entries already on the kept record are dropped:') + ' ' + m.collectionCollisions); }
+		(data.records || []).forEach(function (record) {
+			if (!record.progress) { return; }
+			if (record.progress.action === 'merge') {
+				add(t('Reading progress:') + ' ' + (record.progress.keepPercent === null ? '–' : record.progress.keepPercent + '%') + ' + ' + (record.progress.dropPercent === null ? '–' : record.progress.dropPercent + '%') + ' → ' + (record.progress.resultPercent === null ? '–' : record.progress.resultPercent + '%') + ' (' + B.statusLabel(record.progress.resultStatus) + ')');
+			} else {
+				add(t('Reading progress moves:') + ' ' + (record.progress.resultPercent === null ? '–' : record.progress.resultPercent + '%') + ' (' + B.statusLabel(record.progress.resultStatus) + ')');
+			}
+		});
+	}
+
+	document.getElementById('bkc-merge-form')?.addEventListener('submit', async function (ev) {
+		ev.preventDefault();
+		var input = document.getElementById('bkc-merge-confirm');
+		var errorEl = document.getElementById('bkc-merge-error');
+		if (input.value.trim() !== 'MERGE') {
+			errorEl.textContent = t('Type MERGE exactly to confirm.');
+			input.focus();
+			return;
+		}
+		var submit = document.getElementById('bkc-merge-submit');
+		submit.disabled = true;
+		try {
+			await B.api('/api/v1/books/' + mergeState.keepId + '/merge', { method: 'POST', body: { dropBookIds: dropIdsForMerge(), confirm: 'MERGE' } });
+			closeDialog(document.getElementById('bkc-merge-dialog'));
+			toast('success', t('Records merged.'));
+			await loadDuplicates();
+			await loadBooks(true);
+		} catch (e) {
+			errorEl.textContent = e.message || t('Could not merge the records. Nothing was changed.');
+		} finally {
+			submit.disabled = false;
+		}
+	});
 
 	document.getElementById('bkc-bulk-edit-metadata')?.addEventListener('click', function () {
 		var form = document.getElementById('bkc-bulk-edit-form');
@@ -562,6 +702,75 @@
 			await loadBooks(true);
 		} catch (e) { setStatus(e.message); }
 	});
+
+	/* ---------------- upload from this device ---------------- */
+
+	function setUploadStatus(msg) {
+		var el = document.getElementById('bkc-upload-status');
+		if (el) { el.textContent = msg || ''; }
+	}
+
+	function uploadRow(kind, text) {
+		var host = document.getElementById('bkc-upload-results');
+		if (!host) return;
+		host.appendChild(B.el('div', { className: 'bkc-item-row' }, [
+			B.el('span', { text: text }),
+			B.badge(kind === 'ok' ? t('Uploaded') : t('Failed'), kind === 'ok' ? 'success' : 'danger')
+		]));
+	}
+
+	async function uploadFiles(fileList) {
+		var files = Array.prototype.slice.call(fileList || []);
+		if (!files.length) return;
+		if (!libraries.length) { setUploadStatus(t('Add a library folder first.')); return; }
+		var destination = libraries[0];
+		var host = document.getElementById('bkc-upload-results');
+		if (host) host.innerHTML = '';
+		var ok = 0; var failed = 0; var stopped = false;
+		for (var i = 0; i < files.length; i++) {
+			var file = files[i];
+			setUploadStatus(t('Uploading') + ' ' + (i + 1) + ' / ' + files.length + ' · ' + file.name);
+			var fd = new FormData();
+			fd.append('file', file, file.name);
+			fd.append('destinationFileId', String(destination.rootFileId));
+			var relative = file.webkitRelativePath || '';
+			var dir = relative.indexOf('/') !== -1 ? relative.slice(0, relative.lastIndexOf('/')) : '';
+			if (dir) fd.append('relativePath', dir);
+			try {
+				await B.api('/api/v1/books/upload', { method: 'POST', body: fd });
+				ok++;
+				uploadRow('ok', file.name);
+			} catch (e) {
+				failed++;
+				uploadRow('fail', file.name + ' · ' + (e.message || t('Could not upload the file.')));
+				if (e.status === 429) { stopped = true; break; }
+			}
+		}
+		setUploadStatus((stopped
+			? t('Upload limit reached. Uploaded so far:') + ' ' + ok + '. ' + t('Try the rest in a minute.')
+			: t('Upload finished:') + ' ' + ok + ' ' + t('uploaded,') + ' ' + failed + ' ' + t('failed.'))
+			+ ' ' + t('Destination:') + ' ' + (destination.name || t('Library')));
+		if (ok) {
+			setUploadStatus(t('Indexing uploaded books…'));
+			try { await B.api('/api/v1/libraries/' + destination.id + '/scan', { method: 'POST' }); } catch (e) { /* the library can be scanned later */ }
+			await loadBooks(true);
+		}
+		var input = document.getElementById('bkc-upload-input');
+		var folderInput = document.getElementById('bkc-upload-folder-input');
+		if (input) input.value = '';
+		if (folderInput) folderInput.value = '';
+	}
+
+	document.getElementById('bkc-upload-files')?.addEventListener('click', function () {
+		if (!libraries.length) { setUploadStatus(t('Add a library folder first.')); return; }
+		document.getElementById('bkc-upload-input').click();
+	});
+	document.getElementById('bkc-upload-folder')?.addEventListener('click', function () {
+		if (!libraries.length) { setUploadStatus(t('Add a library folder first.')); return; }
+		document.getElementById('bkc-upload-folder-input').click();
+	});
+	document.getElementById('bkc-upload-input')?.addEventListener('change', function (ev) { uploadFiles(ev.target.files); });
+	document.getElementById('bkc-upload-folder-input')?.addEventListener('change', function (ev) { uploadFiles(ev.target.files); });
 
 	loadLibraries().then(function () { return Promise.all([loadBooks(true), loadFacets(), loadScopes()]); }).catch(function (e) {
 		B.show('bkc-books-loading', false);

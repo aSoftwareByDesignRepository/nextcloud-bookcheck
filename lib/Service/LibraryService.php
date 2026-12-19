@@ -464,6 +464,28 @@ class LibraryService
 		if ($stale === []) {
 			return 0;
 		}
+		// The book row is the parent of every user-owned reading record.
+		// Deleting only the parent leaves unreachable orphans forever, so the
+		// cascade runs first (requests keep their history and lose the link).
+		foreach ([
+			Schema::ANNOTATIONS, Schema::ANNOTATION_TOMBSTONES, Schema::PROGRESS,
+			Schema::SESSIONS, Schema::CONVERSION_JOBS, Schema::BOOK_FILES, Schema::COLLECTION_ITEMS,
+		] as $table) {
+			$child = $this->db->getQueryBuilder();
+			$child->delete($table)
+				->where($child->expr()->in('book_id', $child->createNamedParameter($stale, IQueryBuilder::PARAM_INT_ARRAY)))
+				->executeStatement();
+		}
+		$requests = $this->db->getQueryBuilder();
+		$requests->update(Schema::REQUESTS)
+			->set('book_id', $requests->createNamedParameter(null))
+			->where($requests->expr()->in('book_id', $requests->createNamedParameter($stale, IQueryBuilder::PARAM_INT_ARRAY)))
+			->executeStatement();
+		$refs = $this->db->getQueryBuilder();
+		$refs->delete(Schema::EXTERNAL_REFS)
+			->where($refs->expr()->eq('scope_type', $refs->createNamedParameter('book')))
+			->andWhere($refs->expr()->in('scope_id', $refs->createNamedParameter($stale, IQueryBuilder::PARAM_INT_ARRAY)))
+			->executeStatement();
 		$delete = $this->db->getQueryBuilder();
 		$delete->delete(Schema::USER_BOOKS)
 			->where($delete->expr()->in('id', $delete->createNamedParameter($stale, IQueryBuilder::PARAM_INT_ARRAY)))

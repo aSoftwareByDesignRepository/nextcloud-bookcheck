@@ -16,7 +16,7 @@ $unavailable = [
 ?>
 <?php if ($accessDenied): ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Admin access required')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Admin access required')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('This settings section is only available to BookCheck app admins.')); ?></p>
 	</section>
 <?php else: ?>
@@ -25,7 +25,7 @@ $unavailable = [
 <?php if ($accessDenied): ?>
 <?php elseif ($section === 'reading'): ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Reader defaults')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Reader defaults')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('These preferences apply to your account on web and companion.')); ?></p>
 		<form id="bkc-reading-prefs-form" class="bkc-form">
 			<div class="bkc-row">
@@ -58,7 +58,7 @@ $unavailable = [
 	</section>
 	<?php if ($isAdmin): ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Completion thresholds')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Completion thresholds')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('When reading counts as started or finished for LearnCheck completion proof.')); ?></p>
 		<form id="bkc-reading-thresholds-form" class="bkc-form">
 			<div class="bkc-row">
@@ -76,13 +76,13 @@ $unavailable = [
 	<?php endif; ?>
 <?php elseif ($section === 'library'): ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Library folders')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Library folders')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('Library folders are managed from the Library page. Scanning reads file metadata and never changes your source files.')); ?></p>
 		<p><a class="bkc-btn bkc-btn--primary" href="<?php echo htmlspecialchars(\OCP\Server::get(\OCP\IURLGenerator::class)->linkToRoute('bookcheck.page.library'), ENT_QUOTES, 'UTF-8'); ?>"><?php p($l->t('Open library')); ?></a></p>
 	</section>
 <?php elseif ($section === 'privacy'): ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Your data')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Your data')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('BookCheck keeps your reading progress, notes, collections and settings. Your book files stay in Nextcloud Files and are never copied into the app database.')); ?></p>
 		<div class="bkc-row">
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-export-data"><?php p($l->t('Download my BookCheck data')); ?></button>
@@ -90,7 +90,7 @@ $unavailable = [
 		<div id="bkc-export-status" class="bkc-status" role="status" aria-live="polite"></div>
 	</section>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Erase my BookCheck data')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Erase my BookCheck data')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('This removes your progress, notes, collections, requests and settings from BookCheck. Your book files in Nextcloud are not deleted. This cannot be undone.')); ?></p>
 		<button type="button" class="bkc-btn bkc-btn--danger" id="bkc-erase-data"><?php p($l->t('Erase my data…')); ?></button>
 	</section>
@@ -116,7 +116,7 @@ $unavailable = [
 	</dialog>
 <?php elseif ($section === 'sharing'): ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Collection sharing')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Collection sharing')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('When this is on, users can share collections with people and groups. Sharing only ever shares the shelf, never the book files or anyone’s private reading data.')); ?></p>
 		<form id="bkc-sharing-form" class="bkc-form">
 			<label class="bkc-switch-field" for="bkc-sharing-enabled">
@@ -129,7 +129,7 @@ $unavailable = [
 	</section>
 <?php elseif ($section === 'opds'): ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('OPDS catalog')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('OPDS catalog')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('OPDS lets e-reader apps browse and download your books with an app password. It is off by default.')); ?></p>
 		<form id="bkc-opds-form" class="bkc-form">
 			<label class="bkc-switch-field" for="bkc-opds-enabled">
@@ -143,7 +143,7 @@ $unavailable = [
 	</section>
 <?php elseif ($section === 'conversion'): ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Ebook conversion')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Ebook conversion')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('EPUB to KEPUB always works. Converting between other formats needs a local ebook-convert binary on this server and stays off until you enable it. The original file is never changed.')); ?></p>
 		<form id="bkc-conversion-form" class="bkc-form">
 			<label class="bkc-switch-field" for="bkc-conversion-enabled">
@@ -180,7 +180,7 @@ $unavailable = [
 	</section>
 <?php elseif ($section === 'access'): ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($l->t('Access')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($l->t('Access')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('Choose who can use BookCheck. Admins always have access.')); ?></p>
 		<form id="bkc-access-form" class="bkc-form">
 			<label class="bkc-field"><span class="bkc-field-label"><?php p($l->t('Access mode')); ?></span>
@@ -208,7 +208,7 @@ $unavailable = [
 	</section>
 <?php else: ?>
 	<section class="bkc-card">
-		<h2 class="bkc-card-title"><?php p($unavailable[$section]['title'] ?? $l->t('Settings')); ?></h2>
+		<h2 class="bkc-card__title"><?php p($unavailable[$section]['title'] ?? $l->t('Settings')); ?></h2>
 		<p class="bkc-muted"><?php p($unavailable[$section]['text'] ?? $l->t('This section is not available in this build yet.')); ?></p>
 	</section>
 <?php endif; ?>
