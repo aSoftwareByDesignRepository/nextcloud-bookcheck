@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\BookCheck\AppInfo;
+
+use OCA\BookCheck\Collaboration\Reference\BookReferenceProvider;
+use OCA\BookCheck\Capabilities;
+use OCA\BookCheck\Dashboard\BookContinueWidget;
+use OCA\BookCheck\Search\BookSearchProvider;
+use OCA\BookCheck\Notification\BookNotifier;
+use OCA\BookCheck\Middleware\AccessDoorMiddleware;
+use OCA\BookCheck\Middleware\ThrottleMiddleware;
+use OCA\BookCheck\Listener\UserDeletedListener;
+use OCA\BookCheck\Repair\EnsureSchema;
+use OCA\BookCheck\Repair\UninstallDropTables;
+use OCA\BookCheck\Service\AccessControlService;
+use OCA\BookCheck\Support\NavGate;
+use OCP\AppFramework\App;
+use OCP\AppFramework\Bootstrap\IBootContext;
+use OCP\AppFramework\Bootstrap\IBootstrap;
+use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\User\Events\UserDeletedEvent;
+
+class Application extends App implements IBootstrap {
+	public const APP_ID = 'bookcheck';
+
+	public function __construct(array $urlParams = []) {
+		parent::__construct(self::APP_ID, $urlParams);
+	}
+
+	public function register(IRegistrationContext $context): void {
+		$context->registerMiddleware(AccessDoorMiddleware::class);
+		$context->registerMiddleware(ThrottleMiddleware::class);
+		// No license middleware exists: the companion is a one-time store
+		// purchase and the server has no license or seat gate (D-BKC-025).
+		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
+
+		// FM-19 platform integrations (each capability-probed by Nextcloud).
+		$context->registerSearchProvider(BookSearchProvider::class);
+		$context->registerDashboardWidget(BookContinueWidget::class);
+		$context->registerReferenceProvider(BookReferenceProvider::class);
+		$context->registerCapability(Capabilities::class);
+		$context->registerNotifierService(BookNotifier::class);
+
+		// Repair-step DI (explicit registration for occ upgrade safety).
+		$context->registerService(EnsureSchema::class, function ($c): EnsureSchema {
+			return new EnsureSchema($c->get(\OCP\IDBConnection::class));
+		});
+		$context->registerService(UninstallDropTables::class, function ($c): UninstallDropTables {
+			return new UninstallDropTables(
+				$c->get(\OCP\IDBConnection::class),
+				$c->get(\OCP\IConfig::class),
+				$c->get(\OCP\Files\IAppData::class),
+			);
+		});
+	}
+
+	public function boot(IBootContext $context): void {
+		$app = $context->getAppContainer();
+		// Access door on nav entry (FM-01): hidden for users excluded by the door.
+		NavGate::register(
+			$app,
+			'bookcheck.page.index',
+			'app.svg',
+			'BookCheck',
+			12,
+			static fn(string $uid): bool => $app->get(AccessControlService::class)->canUseApp($uid),
+		);
+	}
+}

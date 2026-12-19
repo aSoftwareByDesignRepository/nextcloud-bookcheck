@@ -1,0 +1,18 @@
+/* Inline field errors — rendered by the shared field-errors.js
+   (CheckFieldErrors.markValidationFields) from the server's localized
+   `fields` map (WCAG 3.3.1/3.3.3). Synced from
+   apps/_shared/field-errors/field-errors.css — bkc = app prefix. */
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-input[aria-invalid="true"],
+:is(#app-content.bkc-app, .bkc-dialog) input[aria-invalid="true"],
+:is(#app-content.bkc-app, .bkc-dialog) select[aria-invalid="true"],
+:is(#app-content.bkc-app, .bkc-dialog) textarea[aria-invalid="true"] {
+	border-color: var(--color-error-text, var(--bkc-danger-ink, var(--color-error)));
+	box-shadow: 0 0 0 1px var(--color-error-text, var(--bkc-danger-ink, var(--color-error)));
+}
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-field-error {
+	margin: 0.25rem 0 0;
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--color-error-text, var(--bkc-danger-ink, var(--color-error)));
+}

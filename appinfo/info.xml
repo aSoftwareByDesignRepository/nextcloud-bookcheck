@@ -1,0 +1,70 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>bookcheck</id>
+	<name>BookCheck</name>
+	<summary>Read and organize your books in Nextcloud Files — library, reader, progress, and LearnCheck reading proof</summary>
+	<summary lang="de">Bücher in Nextcloud Files lesen und organisieren — Bibliothek, Lesegerät, Fortschritt und LearnCheck-Lesenachweis</summary>
+	<description><![CDATA[
+# BookCheck — your reading hub in Nextcloud
+
+BookCheck turns the books already stored in your Nextcloud Files into a personal library you can actually read in. Open EPUB, PDF, comics, and more in the browser, keep your place, add highlights and notes, and pick up where you left off.
+
+- Files stay the only master: BookCheck indexes and reads files you already have access to.
+- Readers for EPUB/KEPUB/MOBI/AZW3/AZW/FB2, PDF, DjVu, CBZ/CBR/CB7.
+- Progress, highlights, notes, bookmarks, and reading stats — private per user.
+- LearnCheck integration for assigned reading and completion proof (optional).
+- Web app is free (AGPL-3.0-or-later). Optional companion/agent/AI features require a BookCheck license.
+]]></description>
+	<description lang="de"><![CDATA[
+# BookCheck — Ihre Lesezentrale in Nextcloud
+
+BookCheck macht aus den Büchern, die bereits in Ihren Nextcloud-Dateien liegen, eine persönliche Bibliothek, die Sie wirklich lesen können. Öffnen Sie EPUB, PDF, Comics und mehr im Browser, behalten Sie Ihre Position, fügen Sie Markierungen und Notizen hinzu und lesen Sie dort weiter, wo Sie aufgehört haben.
+
+- Dateien bleiben die einzige Quelle: BookCheck indexiert und liest nur Dateien, auf die Sie bereits Zugriff haben.
+- Lesegeräte für EPUB/KEPUB/MOBI/AZW3/AZW/FB2, PDF, DjVu, CBZ/CBR/CB7.
+- Fortschritt, Markierungen, Notizen, Lesezeichen und Lesestatistiken — privat pro Person.
+- LearnCheck-Integration für zugewiesene Lektüre und Lesenachweise (optional).
+- Die Web-App ist frei (AGPL-3.0-or-later). Optionale Companion-/Agent-/KI-Funktionen erfordern eine BookCheck-Lizenz.
+]]></description>
+	<version>0.1.0</version>
+	<licence>agpl</licence>
+	<author mail="info@software-by-design.de" homepage="https://software-by-design.de">Alexander Mäule</author>
+	<namespace>BookCheck</namespace>
+	<category>organization</category>
+	<category>office</category>
+	<bugs>https://github.com/software-by-design/nextcloud-bookcheck/issues</bugs>
+	<dependencies>
+		<php min-version="8.2" max-version="8.5"/>
+		<nextcloud min-version="32" max-version="35"/>
+	</dependencies>
+	<navigations>
+		<navigation>
+			<name>BookCheck</name>
+			<route>bookcheck.page.index</route>
+		</navigation>
+	</navigations>
+	<repair-steps>
+		<post-migration>
+			<step>OCA\BookCheck\Repair\EnsureSchema</step>
+		</post-migration>
+		<install>
+			<step>OCA\BookCheck\Repair\EnsureSchema</step>
+		</install>
+		<live-migration>
+			<step>OCA\BookCheck\Repair\EnsureSchema</step>
+		</live-migration>
+		<uninstall>
+			<step>OCA\BookCheck\Repair\UninstallDropTables</step>
+		</uninstall>
+	</repair-steps>
+	<background-jobs>
+		<job>OCA\BookCheck\BackgroundJob\ScanJob</job>
+		<job>OCA\BookCheck\BackgroundJob\ConversionJob</job>
+	</background-jobs>
+	<commands>
+		<command>OCA\BookCheck\Command\ConversionWorker</command>
+		<command>OCA\BookCheck\Command\EraseUserData</command>
+		<command>OCA\BookCheck\Command\ScanCommand</command>
+		<command>OCA\BookCheck\Command\PurgeCommand</command>
+	</commands>
+</info>

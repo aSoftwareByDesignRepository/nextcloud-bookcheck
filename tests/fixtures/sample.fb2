@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description>
+    <title-info>
+        <genre>antique</genre>
+        <author><first-name>Fixture</first-name><last-name>Author</last-name></author>
+        <book-title>BookCheck Reader Fixture</book-title>
+        <lang>en</lang>
+    </title-info>
+    <document-info>
+        <author><first-name>Fixture</first-name><last-name>Author</last-name></author>
+        <program-used>calibre 7.6.0</program-used>
+        <date>19.12.2026</date>
+        <id>f6e3e2f7-02e0-4ed3-8a35-775cebdc55b8</id>
+        <version>1.0</version>
+    </document-info>
+    <publish-info>
+    </publish-info>
+</description>
+<body>
+<section>
+<p><strong>First Chapter</strong></p>
+<p>The lantern of the archive was still burning.</p>
+<p>Every record tells a story if you read it twice.</p>
+</section>
+<section>
+<p><strong>Second Chapter</strong></p>
+<p>On the second night the shelves rearranged themselves.</p>
+<p>Nobody had asked them to.</p>
+</section>
+</body>
+
+</FictionBook>

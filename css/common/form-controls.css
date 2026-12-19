@@ -1,0 +1,501 @@
+/**
+ * Form controls — ArbeitszeitCheck parity (prefix dc).
+ * Scoped to #content.app-bookcheck so NC chrome is untouched.
+ * Uses Nextcloud --color-* tokens (theme-safe). WCAG 2.1 AA: 44px targets,
+ * 3px focus ring, accent-color on checkbox/radio.
+ */
+#content.app-bookcheck,
+.bkc-dialog,
+.bkc-modal {
+	--bkc-form-bg: var(--color-main-background);
+	--bkc-form-fg: var(--color-main-text);
+	--bkc-form-border: var(--color-border-maxcontrast, var(--bkc-border-strong, color-mix(in srgb, var(--color-main-text) 24%, transparent)));
+	--bkc-form-border-focus: var(--color-primary-element);
+	/* Soft halo is decorative only — WCAG 2.4.11 focus contrast comes from solid --bkc-focus outline */
+	--bkc-form-ring: color-mix(in srgb, var(--color-primary-element) 28%, transparent);
+	--bkc-form-disabled-bg: var(--color-background-dark, var(--color-background-hover));
+	/* Ink + ring use error-text / element-error — never pale --color-error fill as ink */
+	--bkc-form-error: var(--color-error-text, var(--color-element-error));
+	--bkc-form-error-ring: color-mix(in srgb, var(--color-error-text, var(--color-element-error)) 28%, transparent);
+	--bkc-form-success: var(--color-success-text, var(--color-success));
+	--bkc-form-radius: var(--bkc-radius-sm, var(--border-radius, 6px));
+}
+
+/* Text fields, selects, textareas — match AZ .form-input / base input chrome */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="text"]:not(.input-field__input):not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="search"]:not(.input-field__input):not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="email"]:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="number"]:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="date"]:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="time"]:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="datetime-local"]:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="password"]:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="url"]:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="tel"]:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input:not([type]):not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-input:not([type="file"]):not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-select:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-textarea:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-input:not([type="file"]):not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-select:not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-textarea:not(.bkc-sr-only) {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	min-height: var(--bkc-touch, 44px);
+	padding: var(--bkc-space-2, 0.5rem) var(--bkc-space-3, 0.75rem);
+	box-sizing: border-box;
+	font-family: inherit;
+	font-size: var(--bkc-fs-md, 1rem);
+	line-height: var(--bkc-line-base, 1.45);
+	font-weight: 400;
+	color: var(--bkc-form-fg);
+	background-color: var(--bkc-form-bg);
+	border: 1px solid var(--bkc-form-border);
+	border-radius: var(--bkc-form-radius);
+	transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-textarea,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-textarea {
+	min-height: 100px;
+	resize: vertical;
+	appearance: auto;
+	-webkit-appearance: auto;
+}
+
+/* Native select: chevron + 44px height. The chevron is drawn with two
+ * CSS gradients in var(--color-main-text) so it follows every Nextcloud
+ * theme (an SVG data-URI cannot use CSS variables and went invisible in
+ * dark mode). `:not([multiple])` — list boxes must never be squashed to
+ * a single 44px row. */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select:not([multiple]):not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select.bkc-input:not([multiple]):not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-select:not([multiple]):not(.bkc-sr-only),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-select:not([multiple]):not(.bkc-sr-only) {
+	height: var(--bkc-touch, 44px);
+	min-height: var(--bkc-touch, 44px);
+	padding: 0.625rem 2.5rem 0.625rem 1rem;
+	line-height: 1.5;
+	appearance: none;
+	-webkit-appearance: none;
+	-moz-appearance: none;
+	background-color: var(--bkc-form-bg);
+	background-image:
+		linear-gradient(45deg, transparent 50%, var(--color-main-text) 50%),
+		linear-gradient(135deg, var(--color-main-text) 50%, transparent 50%);
+	background-position:
+		right 1.15rem top calc(50% - 0.05rem),
+		right 0.8rem top calc(50% - 0.05rem);
+	background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+	background-repeat: no-repeat;
+	cursor: pointer;
+}
+
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select::-ms-expand,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-select::-ms-expand {
+	display: none;
+}
+
+/* Scope-strip site filter is an inline control in the header strip —
+ * the block/width:100% text-field chrome above must not stretch it. */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select.bkc-scope-strip__select {
+	display: inline-block;
+	width: auto;
+	max-width: min(18rem, 100%);
+}
+
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input:not([type="checkbox"]):not([type="radio"]):focus,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea:focus,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea:focus-visible,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select:focus,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select:focus-visible,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-input:focus,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-input:focus-visible,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-select:focus,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-select:focus-visible,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-textarea:focus,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-textarea:focus-visible {
+	border-color: var(--bkc-form-border-focus);
+	/* Solid primary outline (≥3:1) — never outline:none with only a diluted box-shadow */
+	outline: var(--bkc-focus, 3px solid var(--color-primary-element));
+	outline-offset: var(--bkc-focus-offset, 2px);
+	box-shadow: 0 0 0 3px var(--bkc-form-ring);
+}
+
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input:disabled,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea:disabled,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select:disabled,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-input:disabled,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-select:disabled {
+	background-color: var(--bkc-form-disabled-bg);
+	color: var(--bkc-muted, var(--color-text-maxcontrast));
+	cursor: not-allowed;
+	opacity: 0.85;
+}
+
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input::placeholder,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea::placeholder,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-input::placeholder {
+	color: var(--color-text-maxcontrast);
+	opacity: 1;
+}
+
+/* Error / success states (AZ) */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-input--error,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[aria-invalid="true"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select[aria-invalid="true"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea[aria-invalid="true"] {
+	border-color: var(--bkc-form-error);
+}
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-input--error:focus,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[aria-invalid="true"]:focus,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select[aria-invalid="true"]:focus,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea[aria-invalid="true"]:focus {
+	border-color: var(--bkc-form-error);
+	box-shadow: 0 0 0 3px var(--bkc-form-error-ring);
+}
+
+/* Checkbox / radio — accent + touch-friendly label row */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-checkbox,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-radio,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-checkbox,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) label:has(> input[type="checkbox"]),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) label:has(> input[type="radio"]) {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--bkc-space-2, 0.5rem);
+	min-height: var(--bkc-touch, 44px);
+	cursor: pointer;
+	user-select: none;
+	color: var(--bkc-form-fg);
+}
+
+/* Exclude track-switch inputs — they are visually replaced by .bkc-switch-field__track */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="checkbox"]:not(.bkc-switch-field__input),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="radio"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-checkbox input[type="checkbox"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-radio input[type="radio"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-checkbox input {
+	width: 1.25rem;
+	height: 1.25rem;
+	min-width: 1.25rem;
+	min-height: 1.25rem;
+	max-width: 1.25rem;
+	max-height: 1.25rem;
+	margin: 0;
+	padding: 0;
+	flex-shrink: 0;
+	cursor: pointer;
+	accent-color: var(--color-primary-element);
+	background-color: var(--bkc-form-bg);
+	border: 1px solid var(--bkc-form-border);
+	border-radius: 3px;
+	box-sizing: border-box;
+	color-scheme: inherit;
+	appearance: auto;
+	-webkit-appearance: auto;
+}
+
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="radio"] {
+	border-radius: 50%;
+}
+
+/* The grouped rule above paints a 1px box on the native control. On a
+   checkbox that box sits outside the tick and reads as an outline. */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="checkbox"]:not(.bkc-switch-field__input) {
+	border: 0;
+	background-color: transparent;
+	box-shadow: none;
+}
+
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="checkbox"]:focus-visible,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="radio"]:focus-visible {
+	outline: 3px solid var(--bkc-form-border-focus);
+	outline-offset: 2px;
+}
+
+/* Do not restyle file / color / range / hidden / button inputs as text fields */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="file"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="color"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="range"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="hidden"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="checkbox"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="radio"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="button"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="submit"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="reset"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="image"] {
+	/* checkbox/radio keep size rules above; reset text-field chrome for others */
+}
+
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="file"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="color"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="range"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="button"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="submit"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="reset"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="image"] {
+	width: auto;
+	min-height: var(--bkc-touch, 44px);
+	padding: var(--bkc-space-2, 0.5rem) var(--bkc-space-3, 0.75rem);
+	background-image: none;
+	appearance: auto;
+	-webkit-appearance: auto;
+}
+
+/* Native file picker chrome is user-facing chrome too: size and align it
+   with the family control recipe instead of leaving browser-native chrome
+   floating at a smaller height (native_file_input_unstyled). The first
+   #app-content arm keeps specificity level with the reset above; the bare
+   #content.app-* arm is required for guest surfaces such as .bkc-pub,
+   which have no #app-content wrapper. */
+:is(#content.app-bookcheck #app-content, #content.app-bookcheck, .bkc-dialog, .bkc-modal) input[type="file"] {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	max-width: 100%;
+	height: auto;
+	min-height: var(--bkc-touch, 44px);
+	padding: 0;
+	padding-inline-end: var(--bkc-space-2, 0.5rem);
+	border: 0;
+	background-color: transparent;
+	color: var(--bkc-form-fg);
+	font-family: inherit;
+	font-size: var(--bkc-fs-sm, 0.875rem);
+	line-height: normal;
+}
+
+:is(#content.app-bookcheck #app-content, #content.app-bookcheck, .bkc-dialog, .bkc-modal) input[type="file"].bkc-input,
+:is(#content.app-bookcheck #app-content, #content.app-bookcheck, .bkc-dialog, .bkc-modal) input[type="file"].bkc-file-input {
+	width: 100%;
+}
+
+:is(#content.app-bookcheck #app-content, #content.app-bookcheck, .bkc-dialog, .bkc-modal) input[type="file"]::file-selector-button {
+	box-sizing: border-box;
+	min-height: var(--bkc-touch, 44px);
+	padding: 0 var(--bkc-space-3, 0.75rem);
+	margin-inline-end: var(--bkc-space-2, 0.5rem);
+	border: 1px solid var(--bkc-form-border, var(--color-border-maxcontrast, var(--color-border)));
+	border-radius: var(--bkc-radius-sm, 6px);
+	background-color: var(--color-main-background);
+	color: var(--bkc-form-fg);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
+}
+
+:is(#content.app-bookcheck #app-content, #content.app-bookcheck, .bkc-dialog, .bkc-modal) input[type="file"]::file-selector-button:hover {
+	background-color: var(--color-background-hover);
+	border-color: var(--color-primary-element);
+}
+
+:is(#content.app-bookcheck #app-content, #content.app-bookcheck, .bkc-dialog, .bkc-modal) input[type="file"]::file-selector-button:active {
+	background-color: var(--color-background-dark, var(--color-background-hover));
+}
+
+:is(#content.app-bookcheck #app-content, #content.app-bookcheck, .bkc-dialog, .bkc-modal) input[type="file"]:focus-visible {
+	outline: var(--bkc-focus, 3px solid var(--color-primary-element));
+	outline-offset: var(--bkc-focus-offset, 2px);
+}
+
+/* Filter / form labels — field-grid gap owns spacing (no extra margin-bottom) */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-label,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-field label,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) label.form-label {
+	display: block;
+	font-size: var(--bkc-fs-sm, 0.875rem);
+	font-weight: 600;
+	color: var(--bkc-form-fg);
+	margin-bottom: var(--bkc-space-2, 0.5rem);
+}
+/* .bkc-field is a flex column whose gap already spaces label→control —
+   an extra margin here widens label→input while sibling fields sit at 0,
+   which visually pairs each label with the control above it. */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-field > label {
+	margin-bottom: 0;
+}
+
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-filter-field > .bkc-filter-field__label {
+	display: block;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--color-text-maxcontrast, var(--bkc-muted));
+	margin: 0;
+	margin-bottom: 0;
+}
+
+/* Checkbox-row labels stay inline — never block + margin like field titles */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-filter-field .bkc-checkbox-row {
+	margin-bottom: 0;
+}
+
+/* Combobox-ish NC / custom listboxes */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) [role="combobox"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) [role="listbox"] {
+	min-height: var(--bkc-touch, 44px);
+	border-radius: var(--bkc-form-radius);
+	border: 1px solid var(--bkc-form-border);
+	box-sizing: border-box;
+}
+:is(#content.app-bookcheck #app-content, .bkc-dialog) [role="combobox"]:focus-visible,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) [role="listbox"]:focus-visible {
+	border-color: var(--bkc-form-border-focus);
+	box-shadow: 0 0 0 3px var(--bkc-form-ring);
+	outline: var(--bkc-focus, 3px solid var(--color-primary-element));
+	outline-offset: var(--bkc-focus-offset, 2px);
+}
+
+/* Inputs always full-width capped; touch ≥44px at all breakpoints (mobile-first) */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="text"]:not(.input-field__input),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="search"]:not(.input-field__input),
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="email"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="number"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="date"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="time"],
+:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) select,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-input,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-select {
+	max-width: 100%;
+	min-height: var(--bkc-touch, 44px);
+}
+
+/* Track switches: sr-only native control (see css/common/switch-field.css).
+   Geometry covers the whole switch field so the semantic input's bounds
+   coincide with the visual track — not a 1px dot AT/geometry checks trip on. */
+:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-switch-field__input,
+:is(#content.app-bookcheck #app-content, .bkc-dialog) input[type="checkbox"].bkc-switch-field__input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+	border-radius: 0;
+	opacity: 0;
+	appearance: none;
+	-webkit-appearance: none;
+	background-color: transparent;
+	accent-color: unset;
+	pointer-events: none;
+}
+
+/* Forced colors / high-contrast OS: keep a visible outline (box-shadow alone can vanish) */
+@media (forced-colors: active) {
+	:is(#content.app-bookcheck #app-content, .bkc-dialog) input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+	:is(#content.app-bookcheck #app-content, .bkc-dialog) textarea:focus-visible,
+	:is(#content.app-bookcheck #app-content, .bkc-dialog) select:focus-visible,
+	:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-input:focus-visible,
+	:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-select:focus-visible,
+	:is(#content.app-bookcheck #app-content, .bkc-dialog) .form-textarea:focus-visible,
+	:is(#content.app-bookcheck #app-content, .bkc-dialog) .bkc-btn:focus-visible {
+		outline: 2px solid CanvasText;
+		outline-offset: 2px;
+		box-shadow: none;
+	}
+}
+
+
+/* Choice cards — canonical DESIGN-SYSTEM §3.6.5a recipe. One labelled card
+   per option; the whole card is the hit target. */
+.bkc-choice-cards {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: var(--bkc-space-3, 12px);
+	width: 100%;
+	min-width: 0;
+}
+@media (min-width: 520px) {
+	.bkc-choice-cards { grid-template-columns: 1fr 1fr; }
+}
+.bkc-choice-card {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--bkc-space-3, 12px);
+	width: 100%;
+	min-width: 0;
+	min-height: 48px;
+	margin: 0;
+	padding: var(--bkc-space-4, 16px);
+	border: 2px solid var(--bkc-form-border, var(--color-border-maxcontrast));
+	border-radius: var(--bkc-radius-md, 8px);
+	background: var(--color-main-background);
+	box-sizing: border-box;
+	cursor: pointer;
+	user-select: none;
+	text-align: start;
+}
+/* Needs the #content ID pair to outrank the generic 1.25rem radio pin above,
+   and an absolute 24px floor because Nextcloud's root font-size can be <16px —
+   rem sizing alone renders below the a11y-dom hit-target gate. */
+#content.app-bookcheck #app-content .bkc-choice-card > input[type="radio"],
+.bkc-choice-card > input[type="radio"] {
+	flex: 0 0 max(1.5rem, 24px);
+	width: max(1.5rem, 24px);
+	height: max(1.5rem, 24px);
+	min-width: max(1.5rem, 24px);
+	min-height: max(1.5rem, 24px);
+	max-width: none;
+	max-height: none;
+	margin: calc((1.125rem * 1.3 - 1.5rem) / 2) 0 0;
+	padding: 0;
+	accent-color: var(--color-primary-element);
+}
+.bkc-choice-card__copy {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+	flex: 1 1 auto;
+	line-height: 1.3;
+}
+.bkc-choice-card__title {
+	font-size: 1.05em;
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--color-main-text);
+}
+.bkc-choice-card__hint {
+	font-size: .92em;
+	line-height: 1.4;
+	color: var(--color-text-maxcontrast);
+}
+.bkc-choice-card:not(:has(> input[type="radio"]:disabled)):hover {
+	border-color: var(--color-primary-element);
+}
+.bkc-choice-card:focus-within {
+	outline: 2px solid var(--color-primary-element);
+	outline-offset: 2px;
+}
+.bkc-choice-card:has(> input[type="radio"]:checked) {
+	border-color: var(--color-primary-element);
+	background: color-mix(in srgb, var(--color-primary-element) 8%, var(--color-main-background));
+}
+.bkc-choice-card:has(> input[type="radio"]:checked) .bkc-choice-card__hint {
+	color: var(--color-main-text);
+}
+.bkc-choice-card:has(> input[type="radio"]:disabled) {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+.bkc-choice-card:has(> input[type="radio"]:disabled) input { cursor: not-allowed; }
+@media (forced-colors: active) {
+	.bkc-choice-card { border-color: ButtonBorder; }
+	.bkc-choice-card:has(> input[type="radio"]:checked) { outline: 2px solid Highlight; }
+}

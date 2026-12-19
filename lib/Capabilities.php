@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\BookCheck;
+
+use OCA\BookCheck\AppInfo\Application;
+use OCA\BookCheck\Service\SettingsService;
+use OCP\App\IAppManager;
+use OCP\Capabilities\ICapability;
+
+/**
+ * FM-19 / AC-19-6: public capabilities for the companion and other clients.
+ * Booleans and limits only: never secrets, token values or provider config.
+ */
+class Capabilities implements ICapability
+{
+	public function __construct(
+		private SettingsService $settings,
+		private IAppManager $appManager,
+	) {
+	}
+
+	/** @return array<string, array<string, mixed>> */
+	public function getCapabilities(): array
+	{
+		return [
+			'bookcheck' => [
+				'version' => $this->appManager->getAppVersion(Application::APP_ID),
+				'formats' => ['epub', 'kepub', 'mobi', 'azw3', 'azw', 'fb2', 'pdf', 'djvu', 'cbz', 'cbr', 'cb7'],
+				'maxUploadMb' => 4096,
+				'opdsEnabled' => $this->settings->getBool('opds_enabled', false),
+				'collectionSharingEnabled' => $this->settings->getBool('collection_sharing_enabled', false),
+				'conversionEnabled' => $this->settings->getBool('conversion_enabled', false),
+				'agentEnabled' => false,
+				'aiEnabled' => false,
+				'ttsEnabled' => false,
+				'companion' => [
+					// The companion is sold as a one-time store purchase; the
+					// server advertises no license or seat requirement.
+					'minClientVersion' => '1.0.0',
+				],
+				'siblings' => [
+					'learncheck' => $this->appManager->isEnabledForUser('learncheck'),
+					'audiocheck' => $this->appManager->isEnabledForUser('audiocheck'),
+				],
+			],
+		];
+	}
+}

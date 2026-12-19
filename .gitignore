@@ -1,0 +1,30 @@
+# Dependencies
+/vendor/
+node_modules/
+
+# PHPUnit / frontend checks
+.phpunit.result.cache
+test-results/
+
+# Test coverage
+tests/coverage/
+tests/results.xml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Never commit signing or TLS material
+*.key
+*.crt
+*.pem
+*.p12

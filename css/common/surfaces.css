@@ -1,0 +1,1068 @@
+/* BookCheck app surfaces — tokens live in css/common/tokens.css
+ * (spacing/type scale, NC theme colors, tint + control vars).
+ * Mobile-first; ≥768px / ≥1024px widen. WCAG 2.1 AA: 44px touch targets,
+ * visible focus, forced-colors + reduced-motion variants at the bottom.
+ */
+
+/*
+ * The HTML `hidden` attribute alone loses to component display rules
+ * (DESIGN-SYSTEM §3: NC `section { display:block }` and flex utilities win).
+ * One scoped guard keeps every toggle honest.
+ */
+#app-content.bkc-app [hidden],
+.bkc-dialog [hidden] {
+	display: none !important;
+}
+
+/* ── Layout primitives ─────────────────────────────────────── */
+
+/* Uniform section rhythm: surface children space via the parent's gap,
+   not each child's own incidental margin (prevents 0px/24px mixes). */
+#app-content.bkc-app .bkc-surface {
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-5);
+}
+
+#app-content.bkc-app .bkc-surface.bkc-surface > * {
+	margin-block: 0;
+}
+
+#app-content.bkc-app .bkc-card-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: var(--bkc-space-4);
+	margin-block: var(--bkc-space-4);
+}
+
+#app-content.bkc-app .bkc-card-grid {
+	grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+}
+
+#app-content.bkc-app .bkc-panel {
+	background: var(--bkc-bg-card);
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-lg);
+	padding: var(--bkc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-3);
+	min-width: 0; /* grid overflow guard */
+}
+
+#app-content.bkc-app .bkc-panel--wide {
+	grid-column: 1 / -1;
+}
+
+#app-content.bkc-app .bkc-panel__title {
+	display: flex;
+	align-items: center;
+	gap: var(--bkc-space-2);
+	margin: 0;
+	font-size: var(--bkc-fs-lg);
+	line-height: var(--bkc-line-tight);
+}
+
+#app-content.bkc-app .bkc-panel__title svg {
+	width: var(--bkc-icon-md);
+	height: var(--bkc-icon-md);
+	stroke-width: var(--bkc-icon-stroke);
+	color: var(--bkc-muted);
+	flex-shrink: 0;
+}
+
+/* ── Stat strip ────────────────────────────────────────────── */
+
+#app-content.bkc-app .bkc-stat-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--bkc-space-3);
+	margin-block: var(--bkc-space-4);
+}
+
+@media (min-width: 769px) {
+	#app-content.bkc-app .bkc-stat-row {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+#app-content.bkc-app a.bkc-stat {
+	text-decoration: none;
+	color: inherit;
+}
+#app-content.bkc-app a.bkc-stat:hover,
+#app-content.bkc-app a.bkc-stat:focus-visible {
+	border-color: var(--color-primary, var(--color-primary-element));
+}
+
+#app-content.bkc-app .bkc-stat {
+	background: var(--bkc-bg-card);
+	border: 1px solid var(--bkc-border);
+	border-left: 4px solid var(--bkc-border-strong);
+	border-radius: var(--bkc-radius-md);
+	padding: var(--bkc-space-3) var(--bkc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-1);
+}
+
+#app-content.bkc-app .bkc-stat--warn { border-left-color: var(--color-warning, #eca700); }
+#app-content.bkc-app .bkc-stat--danger { border-left-color: var(--color-error, #e9322d); }
+
+#app-content.bkc-app .bkc-stat__value {
+	font-size: var(--bkc-fs-2xl);
+	font-weight: 700;
+	line-height: var(--bkc-line-tight);
+	font-variant-numeric: var(--bkc-tab-num);
+}
+
+#app-content.bkc-app .bkc-stat__label {
+	font-size: var(--bkc-fs-sm);
+	color: var(--bkc-muted);
+}
+
+/* ── Badges (variants beyond the shared --neutral) ─────────── */
+
+#app-content.bkc-app .bkc-badge--success {
+	background: var(--bkc-tint-success);
+	color: var(--color-success-text, var(--color-success));
+}
+
+#app-content.bkc-app .bkc-badge--warn {
+	background: var(--bkc-tint-warning);
+	color: var(--color-warning-text, var(--color-warning, #8a6d00));
+}
+
+#app-content.bkc-app .bkc-badge--warn .bkc-badge__dot {
+	background: var(--color-warning-text, var(--color-warning, #8a6d00));
+}
+
+#app-content.bkc-app .bkc-badge--danger {
+	background: var(--bkc-tint-danger);
+	color: var(--color-error-text, var(--color-error));
+}
+
+#app-content.bkc-app .bkc-badge--danger .bkc-badge__dot {
+	background: var(--color-error-text, var(--color-error));
+}
+
+/* ── Buttons (variants beyond shared primary/secondary/danger/ghost/sm) ── */
+
+#app-content.bkc-app .bkc-btn--warn {
+	background: var(--bkc-tint-warning);
+	color: var(--color-warning-text, var(--color-warning, #8a6d00));
+	border: 1px solid var(--bkc-border-strong);
+}
+
+#app-content.bkc-app .bkc-btn--small {
+	min-height: 36px;
+	padding: var(--bkc-space-1) var(--bkc-space-3);
+	font-size: var(--bkc-fs-sm);
+}
+
+#app-content.bkc-app .bkc-list-cards {
+	list-style: none;
+	margin: var(--bkc-space-3) 0 0;
+	padding: 0;
+	border-top: 1px solid var(--bkc-border);
+}
+
+#app-content.bkc-app .bkc-list-cards > li {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-2) var(--bkc-space-4);
+	padding: var(--bkc-space-3) var(--bkc-space-1);
+	border-bottom: 1px solid var(--bkc-border);
+}
+
+#app-content.bkc-app .bkc-list-cards > li > :first-child {
+	flex: 1 1 16rem;
+	min-width: 0;
+}
+
+#app-content.bkc-app .bkc-btn-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-3);
+}
+
+/* ── Form primitives ───────────────────────────────────────── */
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-fieldset {
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-md);
+	padding: var(--bkc-space-4);
+	margin: 0 0 var(--bkc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-4);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-fieldset legend {
+	font-weight: 600;
+	/* NC core centres legends on #body-public — pin ours to the start edge */
+	text-align: start;
+	padding: 0 var(--bkc-space-2);
+}
+
+/* Stacked forms: the form owns the field rhythm. Without this, sibling
+   .bkc-field blocks have 0px between them while label→input inside each
+   field is larger — labels visually attach to the previous control. */
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-3);
+}
+/* Column stretch would balloon lone submit buttons to full width — keep
+   actions content-sized; .bkc-form-actions rows handle grouped buttons. */
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-form > .bkc-btn {
+	align-self: flex-start;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-1);
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-field-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-3);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-field-row > .bkc-field {
+	flex: 1 1 180px;
+	min-width: 0;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-label {
+	font-weight: 600;
+	font-size: var(--bkc-fs-sm);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-input,
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-select,
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-textarea {
+	width: 100%;
+	min-height: var(--bkc-touch);
+	padding: var(--bkc-space-2) var(--bkc-space-3);
+	border: 1px solid var(--bkc-form-border);
+	border-radius: var(--bkc-radius-sm);
+	background-color: var(--bkc-bg-card);
+	color: var(--bkc-text);
+	font-size: var(--bkc-fs-md);
+	font-family: inherit;
+	box-sizing: border-box;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-textarea {
+	min-height: 5.5rem;
+	resize: vertical;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-input:focus-visible,
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-select:focus-visible,
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-textarea:focus-visible {
+	outline: var(--bkc-focus);
+	outline-offset: var(--bkc-focus-offset);
+	border-color: var(--bkc-primary);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-input[aria-invalid="true"],
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-select[aria-invalid="true"],
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-textarea[aria-invalid="true"] {
+	border-color: var(--color-error);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-input--amount { max-width: 11rem; font-variant-numeric: var(--bkc-tab-num); }
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-input--currency { max-width: 5.5rem; text-transform: uppercase; }
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-field__hint {
+	margin: 0;
+	font-size: var(--bkc-fs-sm);
+	color: var(--bkc-muted);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-form-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-3);
+	margin-block-start: var(--bkc-space-4);
+}
+
+/* Checkbox chips (lead-day pickers) — large touch targets, no color-only cue */
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-check-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-2);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-check {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--bkc-space-2);
+	min-height: var(--bkc-touch);
+	padding: var(--bkc-space-1) var(--bkc-space-3);
+	border: 1px solid var(--bkc-control-border);
+	border-radius: var(--bkc-radius-pill);
+	cursor: pointer;
+	background: var(--bkc-bg-card);
+	font-size: var(--bkc-fs-md);
+	user-select: none;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-check input {
+	width: 1.125rem;
+	height: 1.125rem;
+	accent-color: var(--bkc-primary);
+	margin: 0;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-check:has(input:checked) {
+	background: var(--bkc-tint-info);
+	border-color: var(--bkc-primary);
+	font-weight: 600;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-check:focus-within {
+	outline: var(--bkc-focus);
+	outline-offset: var(--bkc-focus-offset);
+}
+
+/* Inline add-forms (cost rows, pickers) */
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-inline-form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-2);
+	align-items: center;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-inline-form .bkc-input { flex: 1 1 140px; width: auto; }
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-inline-form .bkc-select { width: auto; }
+
+/* ── Toolbar (search + filters above lists) ────────────────── */
+
+#app-content.bkc-app .bkc-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--bkc-space-3);
+	margin-block: var(--bkc-space-4);
+}
+
+#app-content.bkc-app .bkc-toolbar__search { flex: 1 1 220px; }
+#app-content.bkc-app .bkc-toolbar__actions {
+	display: flex;
+	gap: var(--bkc-space-2);
+	margin-inline-start: auto;
+}
+#app-content.bkc-app .bkc-toolbar__archived { align-self: center; }
+
+/* ── Tables ────────────────────────────────────────────────── */
+
+#app-content.bkc-app .bkc-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-md);
+	background: var(--bkc-bg-card);
+}
+
+#app-content.bkc-app .bkc-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--bkc-fs-md);
+}
+
+#app-content.bkc-app .bkc-table th {
+	text-align: start;
+	font-weight: 600;
+	font-size: var(--bkc-fs-sm);
+	color: var(--bkc-muted);
+	padding: var(--bkc-space-3) var(--bkc-space-4);
+	border-bottom: 1px solid var(--bkc-border-strong);
+	white-space: nowrap;
+}
+
+#app-content.bkc-app .bkc-table td {
+	padding: var(--bkc-space-3) var(--bkc-space-4);
+	border-bottom: 1px solid var(--bkc-border);
+	vertical-align: middle;
+}
+
+#app-content.bkc-app .bkc-table tbody tr:last-child td { border-bottom: none; }
+#app-content.bkc-app .bkc-table tbody tr:hover { background: var(--bkc-bg-soft); }
+
+/* §3.20 sortable header: real <button> inside <th>; aria-sort on the th is
+   the announced state, the glyph is a redundant cue (never colour alone).
+   ↕ = sortable but unsorted, ↑/↓ = active direction. */
+#app-content.bkc-app .bkc-table th .bkc-sort {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--bkc-space-1);
+	background: none;
+	border: none;
+	padding: var(--bkc-space-1) var(--bkc-space-2);
+	margin: calc(var(--bkc-space-1) * -1) calc(var(--bkc-space-2) * -1);
+	font: inherit;
+	font-weight: inherit;
+	color: inherit;
+	cursor: pointer;
+	border-radius: var(--bkc-radius-sm);
+	white-space: nowrap;
+}
+#app-content.bkc-app .bkc-table th .bkc-sort:hover { color: var(--bkc-text); }
+#app-content.bkc-app .bkc-table th .bkc-sort:focus-visible {
+	outline: 2px solid var(--bkc-focus);
+	outline-offset: 2px;
+}
+#app-content.bkc-app .bkc-table th .bkc-sort__dir { font-size: .75em; line-height: 1; opacity: .55; }
+#app-content.bkc-app .bkc-table th[aria-sort="ascending"] .bkc-sort__dir,
+#app-content.bkc-app .bkc-table th[aria-sort="descending"] .bkc-sort__dir { opacity: 1; }
+@media (forced-colors: active) {
+	#app-content.bkc-app .bkc-table th .bkc-sort__dir { opacity: 1; }
+}
+#app-content.bkc-app .bkc-table--compact td,
+#app-content.bkc-app .bkc-table--compact th {
+	padding: var(--bkc-space-2) var(--bkc-space-3);
+}
+
+#app-content.bkc-app .bkc-table__actions {
+	text-align: end;
+	white-space: nowrap;
+}
+
+#app-content.bkc-app .bkc-table__actions .bkc-btn { margin-inline-start: var(--bkc-space-1); }
+#app-content.bkc-app .bkc-num { font-variant-numeric: var(--bkc-tab-num); text-align: end; }
+
+/* ── Deadline list (dashboard panels) ──────────────────────── */
+
+#app-content.bkc-app .bkc-deadline-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#app-content.bkc-app .bkc-deadline-list__item + .bkc-deadline-list__item {
+	border-top: 1px solid var(--bkc-border);
+}
+
+#app-content.bkc-app .bkc-deadline-list__link,
+#app-content.bkc-app .bkc-deadline-list__item {
+	display: flex;
+	align-items: center;
+	gap: var(--bkc-space-3);
+	padding: var(--bkc-space-3) var(--bkc-space-2);
+	min-height: var(--bkc-touch);
+	border-radius: var(--bkc-radius-sm);
+}
+
+#app-content.bkc-app .bkc-deadline-list__link {
+	/* The link is a flex item inside display:flex __item — without flex+min-width:0
+	   it cannot shrink below min-content width and overflows narrow viewports. */
+	flex: 1 1 0;
+	min-width: 0;
+	text-decoration: none;
+	color: var(--bkc-text);
+}
+
+#app-content.bkc-app .bkc-deadline-list__link:hover {
+	background: var(--bkc-bg-soft);
+}
+
+#app-content.bkc-app .bkc-deadline-list__link:focus-visible {
+	outline: var(--bkc-focus);
+	outline-offset: var(--bkc-focus-offset);
+}
+
+#app-content.bkc-app .bkc-deadline-list__title {
+	font-weight: 600;
+	flex-shrink: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#app-content.bkc-app .bkc-deadline-list__meta {
+	font-size: var(--bkc-fs-sm);
+	color: var(--bkc-muted);
+	/* Long meta text must ellipsize — without min-width:0 the flex item
+	   can't shrink below content width and shoves the status badge
+	   (flex-shrink:0, margin-inline-start:auto) fully off the card. */
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#app-content.bkc-app .bkc-deadline-list__link .bkc-badge,
+#app-content.bkc-app .bkc-deadline-list__item > .bkc-badge {
+	margin-inline-start: auto;
+	flex-shrink: 0;
+}
+
+/* ── Contract hero (detail header) ─────────────────────────── */
+
+#app-content.bkc-app .bkc-hero {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-4);
+	align-items: flex-start;
+	justify-content: space-between;
+	background: var(--bkc-bg-card);
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-lg);
+	padding: var(--bkc-space-5);
+}
+
+#app-content.bkc-app .bkc-hero__main { min-width: 0; flex: 1 1 240px; }
+
+#app-content.bkc-app .bkc-hero__title {
+	margin: 0 0 var(--bkc-space-1);
+	font-size: var(--bkc-fs-xl);
+	line-height: var(--bkc-line-tight);
+	/* Headings keep normal word breaks — anywhere tears mid-word on
+	   full lines (family defect nw-vis-mobile-h1-midword-break). */
+	overflow-wrap: break-word;
+	hyphens: auto;
+}
+
+#app-content.bkc-app .bkc-hero__meta {
+	margin: 0 0 var(--bkc-space-2);
+	color: var(--bkc-muted);
+}
+
+#app-content.bkc-app .bkc-hero__badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-2);
+}
+
+#app-content.bkc-app .bkc-hero__deadline {
+	flex: 0 1 auto;
+	min-width: 200px;
+	background: var(--bkc-bg-soft);
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-md);
+	padding: var(--bkc-space-3) var(--bkc-space-4);
+}
+
+#app-content.bkc-app .bkc-hero__cancel-by {
+	margin: 0;
+	font-size: var(--bkc-fs-lg);
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	gap: var(--bkc-space-2);
+}
+
+#app-content.bkc-app .bkc-hero__deadline-note {
+	margin: var(--bkc-space-1) 0 0;
+	font-size: var(--bkc-fs-sm);
+	color: var(--bkc-muted);
+}
+
+#app-content.bkc-app .bkc-detail-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-2);
+	margin-block: var(--bkc-space-3);
+}
+
+/* ── Definition list (detail facts) ────────────────────────── */
+
+#app-content.bkc-app .bkc-dl {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#app-content.bkc-app .bkc-dl__row {
+	display: flex;
+	gap: var(--bkc-space-3);
+	padding: var(--bkc-space-2) 0;
+	border-bottom: 1px solid var(--bkc-border);
+}
+
+#app-content.bkc-app .bkc-dl__row:last-child { border-bottom: none; }
+
+#app-content.bkc-app .bkc-dl__row dt {
+	flex: 0 0 9rem;
+	font-weight: 600;
+	color: var(--bkc-muted);
+	font-size: var(--bkc-fs-sm);
+	align-self: center;
+	/* NC core pins dl dt at 130px + nowrap + end-align (apps.css); the pin
+	   clips real labels. Logical-start text + wrap; flex-basis owns the box. */
+	width: auto;
+	max-width: 100%;
+	padding: 0;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+#app-content.bkc-app .bkc-dl__row dd {
+	margin: 0;
+	flex: 1;
+	overflow-wrap: anywhere;
+}
+
+#app-content.bkc-app .bkc-cost-rollup {
+	margin: 0;
+	font-size: var(--bkc-fs-lg);
+	font-weight: 700;
+	font-variant-numeric: var(--bkc-tab-num);
+}
+
+/* ── Document + event lists ────────────────────────────────── */
+
+#app-content.bkc-app .bkc-doc-list,
+#app-content.bkc-app .bkc-event-list {
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#app-content.bkc-app .bkc-doc-list { list-style: none; }
+#app-content.bkc-app .bkc-event-list { padding-inline-start: var(--bkc-space-5); }
+
+#app-content.bkc-app .bkc-doc-list__item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--bkc-space-2);
+	padding: var(--bkc-space-2) 0;
+	border-bottom: 1px solid var(--bkc-border);
+}
+
+#app-content.bkc-app .bkc-doc-list__item:last-child { border-bottom: none; }
+#app-content.bkc-app .bkc-doc-list__name {
+	font-weight: 600;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	flex: 1 1 160px;
+}
+
+#app-content.bkc-app .bkc-event-list__item {
+	padding: var(--bkc-space-1) 0;
+	display: flex;
+	gap: var(--bkc-space-3);
+	align-items: baseline;
+}
+
+#app-content.bkc-app .bkc-event-list__type { font-weight: 600; }
+
+/* ── Pickers (combobox + chips) ────────────────────────────── */
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-2);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bkc-space-2);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__chips:empty { display: none; }
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--bkc-space-1);
+	padding: var(--bkc-space-1) var(--bkc-space-2) var(--bkc-space-1) var(--bkc-space-3);
+	border: 1px solid var(--bkc-border-strong);
+	border-radius: var(--bkc-radius-pill);
+	background: var(--bkc-bg-soft);
+	font-size: var(--bkc-fs-sm);
+	max-width: 100%;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-chip__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-chip__remove {
+	min-width: var(--bkc-touch);
+	min-height: var(--bkc-touch);
+	margin: calc(-1 * var(--bkc-space-1)) calc(-1 * var(--bkc-space-1)) calc(-1 * var(--bkc-space-1)) 0;
+	border: none;
+	background: transparent;
+	color: var(--bkc-muted);
+	font-size: var(--bkc-fs-lg);
+	line-height: 1;
+	cursor: pointer;
+	border-radius: var(--bkc-radius-pill);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-chip__remove:hover { color: var(--bkc-danger-ink); }
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-chip__remove:focus-visible {
+	outline: var(--bkc-focus);
+	outline-offset: var(--bkc-focus-offset);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__results {
+	position: absolute;
+	inset-inline: 0;
+	top: 100%;
+	z-index: 20;
+	margin: var(--bkc-space-1) 0 0;
+	padding: var(--bkc-space-1);
+	list-style: none;
+	background: var(--bkc-bg-card);
+	border: 1px solid var(--bkc-border-strong);
+	border-radius: var(--bkc-radius-md);
+	box-shadow: var(--bkc-shadow-md);
+	max-height: 16rem;
+	overflow-y: auto;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__result {
+	padding: var(--bkc-space-2) var(--bkc-space-3);
+	min-height: var(--bkc-touch);
+	display: flex;
+	align-items: center;
+	border-radius: var(--bkc-radius-sm);
+	cursor: pointer;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__result:hover,
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__result:focus {
+	background: var(--bkc-tint-info);
+	outline: none;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__result[aria-selected="true"] {
+	background: var(--bkc-tint-info);
+	font-weight: 600;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__empty {
+	padding: var(--bkc-space-2) var(--bkc-space-3);
+	min-height: var(--bkc-touch);
+	display: flex;
+	align-items: center;
+	border-radius: var(--bkc-radius-sm);
+	color: var(--bkc-muted);
+	font-style: italic;
+	cursor: default;
+}
+
+/* ── Callouts (reuses tint tokens; border + icon, not color-only) ── */
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-callout {
+	border: 1px solid var(--bkc-border);
+	border-inline-start: 4px solid var(--bkc-primary);
+	border-radius: var(--bkc-radius-md);
+	padding: var(--bkc-space-4);
+	margin-block: var(--bkc-space-4);
+	background: var(--bkc-tint-info);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-callout--warning {
+	border-inline-start-color: var(--color-warning, #eca700);
+	background: var(--bkc-tint-warning);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-callout__title {
+	margin: 0 0 var(--bkc-space-2);
+	font-size: var(--bkc-fs-lg);
+}
+
+/* ── Misc text / state helpers ─────────────────────────────── */
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-empty {
+	padding: var(--bkc-space-5);
+	text-align: center;
+	color: var(--bkc-muted);
+	background: var(--bkc-bg-soft);
+	border: 1px dashed var(--bkc-border-strong);
+	border-radius: var(--bkc-radius-md);
+	margin: 0;
+}
+/* One frame per surface: inside a panel or card the dashed box becomes
+   box-in-a-box. Strip the chrome there; standalone list empties keep it. */
+#app-content.bkc-app .bkc-panel .bkc-empty,
+#app-content.bkc-app .bkc-card .bkc-empty {
+	background: none;
+	border: none;
+	padding: var(--bkc-space-3) var(--bkc-space-2);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-loading {
+	padding: var(--bkc-space-5);
+	color: var(--bkc-muted);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-muted { color: var(--bkc-muted); }
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-text--danger { color: var(--bkc-danger-ink); }
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-link {
+	color: var(--bkc-primary);
+	text-decoration: none;
+	font-weight: 600;
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-link:hover { text-decoration: underline; }
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-link:focus-visible {
+	outline: var(--bkc-focus);
+	outline-offset: var(--bkc-focus-offset);
+	border-radius: var(--bkc-radius-sm);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-copy-row {
+	display: flex;
+	gap: var(--bkc-space-2);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-copy-row .bkc-input { flex: 1; }
+
+#app-content.bkc-app .bkc-steps {
+	margin: 0;
+	padding-inline-start: var(--bkc-space-5);
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-2);
+}
+
+:is(#app-content.bkc-app, .bkc-dialog) .bkc-import-result { margin-block-start: var(--bkc-space-4); }
+
+/* ── Native dialog (party modal) ───────────────────────────── */
+
+dialog.bkc-dialog {
+	border: 1px solid var(--bkc-border-strong);
+	border-radius: var(--bkc-radius-lg);
+	padding: var(--bkc-space-5);
+	box-sizing: border-box;
+	width: min(34rem, calc(100vw - 2 * var(--bkc-space-4)));
+	max-height: 85dvh;
+	/* The dialog is a flex column (dialogs.css): head/body/actions. The
+	   body scrolls, the footer stays pinned — overflow-y:auto here used to
+	   scroll the whole form, burying the footer below the fold on tall
+	   dialogs (dialog_footer_below_fold). */
+	overflow: hidden;
+	background: var(--bkc-bg-card);
+	color: var(--bkc-text);
+}
+
+dialog.bkc-dialog::backdrop {
+	background: var(--bkc-scrim);
+}
+
+dialog.bkc-dialog form {
+	display: flex;
+	flex-direction: column;
+	/* No gap here: .bkc-dialog__form owns the column and .bkc-dialog__body
+	   owns the vertical rhythm (DESIGN-SYSTEM §4, one spacing owner). The
+	   (0,1,2) gap used to outrank __form's gap:0 and double every inset. */
+	gap: 0;
+}
+
+.bkc-dialog__title {
+	margin: 0 0 var(--bkc-space-2);
+	font-size: var(--bkc-fs-xl);
+}
+
+/* ── Responsive: tables scroll; hero + toolbar stack on phones ── */
+
+@media (max-width: 768.98px) {
+	/* ≤768px (Nextcloud mobile boundary): row-action buttons get the same
+	   44px touch floor as primary controls — 36px is a desktop-pointer
+	   compromise, unusable on touchscreens. */
+	.bkc-btn--small { min-height: var(--bkc-touch, 44px); min-width: var(--bkc-touch, 44px); }
+	/* Filter chips are buttons too — same 44px floor on touch. */
+	.bkc-chip--filter { min-height: var(--bkc-touch, 44px); }
+
+	#app-content.bkc-app .bkc-hero { flex-direction: column; }
+	#app-content.bkc-app .bkc-hero__deadline { width: 100%; }
+	#app-content.bkc-app .bkc-dl__row { flex-direction: column; gap: 0; }
+	#app-content.bkc-app .bkc-dl__row dt { flex-basis: auto; }
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-inline-form { flex-direction: column; align-items: stretch; }
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-inline-form .bkc-input,
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-inline-form .bkc-select { width: 100%; max-width: 100%; }
+}
+
+/* ── Forced colors + reduced motion ────────────────────────── */
+
+@media (forced-colors: active) {
+	#app-content.bkc-app .bkc-panel,
+	#app-content.bkc-app .bkc-stat,
+	#app-content.bkc-app .bkc-hero,
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-check,
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-chip,
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-callout,
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__results {
+		border: 1px solid ButtonBorder;
+	}
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-check:has(input:checked) {
+		outline: 2px solid Highlight;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#app-content.bkc-app .bkc-deadline-list__link,
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-picker__result,
+	:is(#app-content.bkc-app, .bkc-dialog) .bkc-chip__remove {
+		transition: none;
+	}
+}
+
+/* ── Shell additions: dialog internals + filter summary ────── */
+
+.bkc-dialog__form {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	min-width: 0;
+	/* Flex child of the dialog column: shrinkable so __body (not the whole
+	   form) becomes the scroller and the footer never leaves the viewport. */
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.bkc-dialog__head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--bkc-space-3);
+	padding-block-end: var(--bkc-space-3);
+	border-bottom: 1px solid var(--bkc-border);
+	flex: 0 0 auto;
+}
+
+.bkc-dialog__close {
+	/* 48px touch target, icon-only: a VISIBLE soft disc with a real
+	   border — a transparent 15px glyph reads as decoration, not a
+	   button (20261215 dialog-chrome fix). */
+	min-width: var(--bkc-touch-lg, 48px);
+	min-height: var(--bkc-touch-lg, 48px);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: var(--bkc-fs-xl);
+	line-height: 1;
+	background: var(--bkc-bg-soft);
+	border: 1px solid var(--bkc-form-border);
+	border-radius: var(--bkc-radius-pill);
+	color: var(--bkc-text);
+	cursor: pointer;
+}
+
+.bkc-dialog__close:hover {
+	background: var(--bkc-bg-soft);
+	color: var(--bkc-text);
+}
+
+.bkc-dialog__close:focus-visible {
+	outline: 3px solid var(--color-primary-element);
+	outline-offset: -2px;
+}
+
+/* Overlay armor (overlay_toast_button_armor_gap): the close is a <button> on
+ * a body-mounted overlay — core repaints width/margin/padding/border on
+ * button:not(.button-vue,[class^=vs__]) (0,1,1) and margin on
+ * :not(.app-navigation-entry-button) (0,2,1). Pin the repainted properties
+ * !important on overlay-scoped selectors. */
+dialog.bkc-dialog button.bkc-dialog__close,
+.bkc-dialog button.bkc-dialog__close,
+[role="dialog"] button.bkc-dialog__close,
+[role="alertdialog"] button.bkc-dialog__close {
+	width: auto !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 1px solid var(--bkc-form-border) !important;
+	border-radius: var(--bkc-radius-pill);
+	background: var(--bkc-bg-soft);
+	color: var(--bkc-text);
+	font-size: var(--bkc-fs-xl);
+	min-width: var(--bkc-touch-lg, 48px);
+	min-height: var(--bkc-touch-lg, 48px);
+}
+
+dialog.bkc-dialog button.bkc-dialog__close:hover,
+.bkc-dialog button.bkc-dialog__close:hover {
+	background: color-mix(in srgb, var(--color-primary-element) 14%, var(--color-main-background));
+}
+
+.bkc-dialog__body {
+	padding-block: var(--bkc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-4);
+	overflow-y: auto;
+	min-height: 0;
+	flex: 1 1 auto;
+}
+
+.bkc-dialog__text {
+	margin: 0;
+	color: var(--bkc-text);
+	line-height: var(--bkc-line-base, 1.45);
+}
+
+.bkc-dialog__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--bkc-space-3);
+	padding-block-start: var(--bkc-space-4);
+	border-top: 1px solid var(--bkc-border);
+	flex: 0 0 auto;
+}
+
+dialog.bkc-dialog--wide {
+	width: min(52rem, calc(100vw - 2 * var(--bkc-space-4)));
+}
+
+/* Active-filter summary under a bkc-filter-panel (§3.6b) */
+#app-content.bkc-app .bkc-filter-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--bkc-space-2);
+	padding: var(--bkc-space-3) var(--bkc-space-5);
+	border-top: 1px dashed var(--bkc-border);
+}
+
+#app-content.bkc-app .bkc-filter-summary__label {
+	font-size: var(--bkc-fs-sm);
+	font-weight: 600;
+	color: var(--bkc-muted);
+}
+
+#app-content.bkc-app .bkc-chip--filter {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--bkc-space-1);
+	min-height: 32px;
+	padding: 0 var(--bkc-space-3);
+	border: 1px solid var(--bkc-form-border, var(--color-border-maxcontrast));
+	border-radius: 999px;
+	background: var(--bkc-bg-soft);
+	color: var(--bkc-text);
+	font-size: var(--bkc-fs-sm);
+	cursor: pointer;
+}
+
+#app-content.bkc-app .bkc-chip--filter:hover { background: var(--bkc-bg-hover, var(--color-background-hover)); }
+
+@media (max-width: 768.98px) {
+	.bkc-dialog__actions { flex-direction: column-reverse; align-items: stretch; }
+	.bkc-dialog__actions .bkc-btn { width: 100%; }
+}

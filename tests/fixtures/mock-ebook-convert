@@ -1,0 +1,24 @@
+#!/bin/sh
+# Test-only mock converter for the FM-29 pipeline. Not shipped (tests/ is
+# excluded from release archives). Records the exact argv/env it receives and
+# emits a header-valid fake MOBI.
+{
+	echo "CALL"
+	for a in "$@"; do echo "ARG:$a"; done
+	echo "CFG:${CALIBRE_CONFIG_DIRECTORY:-unset}"
+	echo "HOME:${HOME:-unset}"
+	echo "PROXY:${HTTP_PROXY:-none}:${HTTPS_PROXY:-none}"
+} >> /tmp/bkc-mock-converter.log
+
+if [ "$1" = "--version" ]; then
+	echo "ebook-convert (mock) 9.9.9"
+	exit 0
+fi
+
+in="$1"
+out="$2"
+dd if=/dev/zero of="$out" bs=1 count=300 2>/dev/null
+printf 'BOOKMOBI' | dd of="$out" bs=1 seek=60 conv=notrunc 2>/dev/null
+size=$(wc -c < "$in")
+printf 'SIZE:%s' "$size" | dd of="$out" bs=1 seek=100 conv=notrunc 2>/dev/null
+exit 0
