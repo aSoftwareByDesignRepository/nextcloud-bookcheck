@@ -6,7 +6,7 @@ BookCheck turns the books already stored in your Nextcloud Files into a personal
 
 Supported readers: EPUB/KEPUB/MOBI/AZW3/AZW/FB2, PDF, DjVu, CBZ/CBR/CB7. Progress, highlights, notes, bookmarks and reading stats are stored per user. LearnCheck integration for assigned reading and completion proof is optional.
 
-Web app is free (AGPL-3.0-or-later). Optional companion/agent/AI features require a BookCheck license.
+Web app is free (AGPL-3.0-or-later). The optional mobile companion is a one-time store purchase.
 
 ## Installation
 
