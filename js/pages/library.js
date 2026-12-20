@@ -106,10 +106,15 @@
 		var libs = (data && data.libraries) || [];
 		libraries = libs;
 		libsEl.innerHTML = '';
+		// role="list" is only valid while every child is a listitem. The
+		// empty state is prose, so the list role must be absent then
+		// (axe: aria-required-children).
 		if (libs.length === 0) {
+			libsEl.removeAttribute('role');
 			libsEl.appendChild(B.el('p', { className: 'bkc-muted', text: t('No library folders yet.') }));
 			return libs;
 		}
+		libsEl.setAttribute('role', 'list');
 		libs.forEach(function (lib) {
 			libsEl.appendChild(B.el('div', { className: 'bkc-list-item', role: 'listitem' }, [
 				B.el('div', { className: 'bkc-media-row' }, [

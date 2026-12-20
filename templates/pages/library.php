@@ -146,7 +146,7 @@
 		</div>
 	</div>
 	<div class="bkc-card__body">
-		<div id="bkc-libraries-list" class="bkc-list" role="list"></div>
+		<div id="bkc-libraries-list" class="bkc-list"></div>
 	</div>
 </section>
 
