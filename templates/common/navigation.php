@@ -80,11 +80,25 @@ $renderItems = static function (array $items) use ($l): void {
 				<?php $renderItems($group['items'] ?? []); ?>
 			</section>
 		<?php endforeach; ?>
-		<?php if ($settingsItems !== []): ?>
+		<?php if ($settingsItems !== []):
+			$settingsOpen = false;
+			foreach ($settingsItems as $settingsItem) {
+				if (!empty($settingsItem['active'])) {
+					$settingsOpen = true;
+					break;
+				}
+			}
+			?>
 			<hr class="bkc-nav__divider" role="separator" />
 			<section class="bkc-nav__group" aria-labelledby="bkc-nav-settings">
-				<h3 class="bkc-nav__group-label" id="bkc-nav-settings"><?php p($l->t('Settings')); ?></h3>
-				<?php $renderItems($settingsItems); ?>
+				<details class="bkc-nav__disclosure"<?php if ($settingsOpen): ?> open<?php endif; ?>>
+					<summary class="bkc-nav__disclosure-toggle">
+						<span class="bkc-nav__icon" aria-hidden="true"><?php print_unescaped(IconCatalog::render('settings')); ?></span>
+						<span class="bkc-nav__disclosure-label" id="bkc-nav-settings"><?php p($l->t('Settings')); ?></span>
+						<span class="bkc-nav__disclosure-chevron" aria-hidden="true"></span>
+					</summary>
+					<?php $renderItems($settingsItems); ?>
+				</details>
 			</section>
 		<?php endif; ?>
 	</div>

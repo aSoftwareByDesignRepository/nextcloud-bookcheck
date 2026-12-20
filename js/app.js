@@ -213,40 +213,34 @@
 		if (target && target.tagName === 'DIALOG' && target.open) { target.close(); }
 	});
 
-	// Settings sub-navigation: a 16-item flat list becomes one disclosure.
-	// Progressive: without JS every entry stays visible.
-	function enhanceSettingsNav() {
-		var heading = document.getElementById('bkc-nav-settings');
-		var group = heading && heading.closest ? heading.closest('.bkc-nav__group') : null;
-		var list = group ? group.querySelector('.bkc-nav__list') : null;
-		if (!heading || !group || !list) { return; }
-		if (!list.id) { list.id = 'bkc-nav-settings-list'; }
-		var button = document.createElement('button');
-		button.type = 'button';
-		button.className = 'bkc-nav__disclosure';
-		button.setAttribute('aria-controls', list.id);
-		var label = document.createElement('span');
-		label.className = 'bkc-nav__disclosure-label';
-		label.textContent = heading.textContent;
-		var chevron = document.createElement('span');
-		chevron.className = 'bkc-nav__disclosure-chevron';
-		chevron.setAttribute('aria-hidden', 'true');
-		button.appendChild(label);
-		button.appendChild(chevron);
-		heading.classList.add('bkc-sr-only');
-		heading.parentNode.insertBefore(button, heading.nextSibling);
-		function setOpen(open) {
-			list.hidden = !open;
-			button.setAttribute('aria-expanded', open ? 'true' : 'false');
-		}
-		button.addEventListener('click', function () { setOpen(list.hidden); });
-		// Open when the current page is one of the settings pages.
-		setOpen(!!list.querySelector('a[aria-current="page"]'));
+	// Settings disclosure: opening it while the row sits at the bottom of the
+	// scrollport would grow the list below the fold with no visible change.
+	// Reveal a few child rows, but never scroll the summary out of sight.
+	// Progressive: without JS the user can still scroll the menu.
+	function initSettingsDisclosure() {
+		var details = document.querySelector('#app-navigation .bkc-nav__disclosure');
+		var summary = details && details.querySelector('.bkc-nav__disclosure-toggle');
+		var body = details && details.closest ? details.closest('.bkc-nav__body') : null;
+		var firstItem = details && details.querySelector('.bkc-nav__list .bkc-nav__item');
+		if (!details || !summary || !body || !firstItem) { return; }
+		summary.addEventListener('click', function () {
+			window.requestAnimationFrame(function () {
+				if (!details.open) { return; }
+				var view = body.getBoundingClientRect();
+				var row = summary.getBoundingClientRect();
+				var item = firstItem.getBoundingClientRect();
+				var wanted = item.height * 3;
+				var available = view.bottom - row.bottom;
+				if (available >= wanted) { return; }
+				var delta = Math.min(wanted - available, Math.max(0, row.top - view.top));
+				if (delta > 0) { body.scrollTop += delta; }
+			});
+		});
 	}
 	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', enhanceSettingsNav);
+		document.addEventListener('DOMContentLoaded', initSettingsDisclosure);
 	} else {
-		enhanceSettingsNav();
+		initSettingsDisclosure();
 	}
 
 	// Shared packs: field-level validation + rebuild focus rescue.
