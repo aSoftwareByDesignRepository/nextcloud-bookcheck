@@ -71,4 +71,48 @@ final class OpdsServiceTest extends TestCase
 		self::assertSame('image/vnd.djvu', $this->s->acquisitionMime('djvu'));
 		self::assertSame('application/octet-stream', $this->s->acquisitionMime('weird'));
 	}
+
+	public function testFeedCarriesOpenSearchNamespaceAndSearchLink(): void
+	{
+		$xml = $this->s->feed('urn:test:root', 'Catalog', '/apps/bookcheck/opds/', [], [
+			['rel' => 'search', 'href' => '/apps/bookcheck/opds/search.xml', 'type' => 'application/opensearchdescription+xml', 'title' => 'Search BookCheck'],
+		], true);
+		$doc = new \DOMDocument();
+		self::assertTrue($doc->loadXML($xml));
+		self::assertStringContainsString('xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/"', $xml);
+		self::assertStringContainsString('rel="search"', $xml);
+		self::assertStringContainsString('rel="start"', $xml);
+		self::assertStringContainsString('kind=navigation', $xml);
+	}
+
+	public function testPagingLinksArePreservedInOrder(): void
+	{
+		$links = [
+			['rel' => 'next', 'href' => '/apps/bookcheck/opds/all?page=2', 'type' => $this->s->feedType(false)],
+			['rel' => 'last', 'href' => '/apps/bookcheck/opds/all?page=9', 'type' => $this->s->feedType(false)],
+		];
+		$xml = $this->s->feed('urn:test:list', 'All', '/apps/bookcheck/opds/all?page=1', [], $links);
+		$doc = new \DOMDocument();
+		self::assertTrue($doc->loadXML($xml));
+		self::assertStringContainsString('rel="next"', $xml);
+		self::assertStringContainsString('page=2', $xml);
+		self::assertStringContainsString('rel="last"', $xml);
+		self::assertStringContainsString('page=9', $xml);
+	}
+
+	public function testEmptyDublinCoreValuesAreOmitted(): void
+	{
+		$entry = $this->s->bookEntry([
+			'id' => 7,
+			'title' => 'No identifier',
+			'updated' => 1700000000,
+			'authors' => [],
+			'language' => null,
+			'isbn' => null,
+			'links' => [],
+		], '/apps/bookcheck/opds/books/7');
+		$xml = $this->s->feed('urn:test:list', 'All', '/apps/bookcheck/opds/all', [$entry]);
+		self::assertStringNotContainsString('<dc:identifier></dc:identifier>', $xml);
+		self::assertStringNotContainsString('<dc:language></dc:language>', $xml);
+	}
 }

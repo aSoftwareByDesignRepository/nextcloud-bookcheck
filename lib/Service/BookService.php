@@ -21,17 +21,26 @@ class BookService {
 	}
 
 	/** @return list<array<string,mixed>> */
-	public function listBooks(string $userId, ?int $libraryId = null, string $query = '', int $limit = 100, int $offset = 0, bool $includeHidden = false, bool $needsAttention = false, array $facets = []): array {
+	public function listBooks(string $userId, ?int $libraryId = null, string $query = '', int $limit = 100, int $offset = 0, bool $includeHidden = false, bool $needsAttention = false, array $facets = [], string $sort = 'recent'): array {
 		$limit = max(1, min(200, $limit));
 		$offset = max(0, $offset);
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('b.*', 'm.scan_status', 'm.scan_error', 'm.cover_file_id', 'm.series', 'm.series_index')
+		$qb->select('b.*', 'm.scan_status', 'm.scan_error', 'm.cover_file_id', 'm.series', 'm.series_index', 'm.identifiers_json', 'm.published_at')
 			->from(Schema::USER_BOOKS, 'b')
 			->leftJoin('b', Schema::FILE_META, 'm', $qb->expr()->eq('b.file_meta_id', 'm.id'))
 			->where($qb->expr()->eq('b.user_id', $qb->createNamedParameter($userId)))
-			->orderBy('b.updated_at', 'DESC')
 			->setMaxResults($limit)
 			->setFirstResult($offset);
+		[$orderColumn, $orderDirection] = match ($sort) {
+			'title' => ['b.title', 'ASC'],
+			'title_desc' => ['b.title', 'DESC'],
+			'author' => ['b.authors_json', 'ASC'],
+			'author_desc' => ['b.authors_json', 'DESC'],
+			'series' => ['m.series', 'ASC'],
+			'series_desc' => ['m.series', 'DESC'],
+			default => ['b.updated_at', 'DESC'],
+		};
+		$qb->orderBy($orderColumn, $orderDirection)->addOrderBy('b.id', 'ASC');
 		if (!$includeHidden) {
 			$qb->andWhere($qb->expr()->eq('b.hidden', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
 		}
@@ -91,9 +100,6 @@ class BookService {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select($qb->func()->count('b.id'))->from(Schema::USER_BOOKS, 'b')
 			->where($qb->expr()->eq('b.user_id', $qb->createNamedParameter($userId)));
-		if (!$includeHidden) {
-			$qb->andWhere($qb->expr()->eq('b.hidden', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
-		}
 		if (!$includeHidden) {
 			$qb->andWhere($qb->expr()->eq('b.hidden', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
 		}
@@ -260,6 +266,7 @@ class BookService {
 			'authors' => $this->decodeJsonList($row['authors_json'] ?? null),
 			'format' => (string)$row['format'],
 			'status' => (string)$row['status'],
+			'rating' => isset($row['rating']) && $row['rating'] !== null ? (int)$row['rating'] : null,
 			'hidden' => (int)($row['hidden'] ?? 0) === 1,
 			'series' => isset($row['series']) && $row['series'] !== null && $row['series'] !== '' ? (string)$row['series'] : null,
 			'seriesIndex' => isset($row['series_index']) && $row['series_index'] !== null && is_numeric($row['series_index']) ? (float)$row['series_index'] : null,

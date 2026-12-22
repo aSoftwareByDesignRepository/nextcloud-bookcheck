@@ -16,7 +16,18 @@
 		<div id="bkc-stats-summary">
 			<div class="bkc-stat-strip" id="bkc-stat-cards"></div>
 			<h3 class="bkc-card__title"><?php p($l->t('Last 12 months')); ?></h3>
-			<div class="bkc-heatmap" id="bkc-heatmap" role="img" aria-label="<?php p($l->t('Reading activity per day')) ?>"></div>
+			<div class="bkc-heatmap" id="bkc-heatmap" aria-hidden="true"></div>
+			<table class="bkc-table" id="bkc-heatmap-table">
+				<caption class="bkc-muted"><?php p($l->t('Reading activity per month (table view)')); ?></caption>
+				<thead>
+					<tr>
+						<th scope="col"><?php p($l->t('Month')); ?></th>
+						<th scope="col"><?php p($l->t('Time read')); ?></th>
+						<th scope="col"><?php p($l->t('Days with reading')); ?></th>
+					</tr>
+				</thead>
+				<tbody id="bkc-heatmap-table-body"></tbody>
+			</table>
 			<p class="bkc-muted" id="bkc-rhythm"></p>
 		</div>
 	</div>
@@ -71,6 +82,7 @@
 		<div id="bkc-log-empty" class="bkc-empty" hidden>
 			<h3><?php p($l->t('No reading sessions yet')); ?></h3>
 			<p><?php p($l->t('Time you spend reading is logged here automatically. You can also add a session by hand.')); ?></p>
+			<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-log-empty-cta"><?php p($l->t('Add your first session')); ?></button>
 		</div>
 		<div id="bkc-log-list" class="bkc-list" role="list"></div>
 	</div>

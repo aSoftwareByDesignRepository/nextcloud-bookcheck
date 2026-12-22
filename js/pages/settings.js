@@ -119,12 +119,13 @@
 
 	/* ================= Access ================= */
 
-	var accessUsers, accessGroups, accessAdmins;
+	var accessUsers, accessGroups, accessManagers, accessAdmins;
 
 	async function loadAccess() {
 		if (!accessUsers) {
 			accessUsers = new ChipInput($('bkc-access-users'), 'user', []);
 			accessGroups = new ChipInput($('bkc-access-groups'), 'group', []);
+			accessManagers = new ChipInput($('bkc-access-managers'), 'user', []);
 			accessAdmins = new ChipInput($('bkc-access-admins'), 'user', []);
 		}
 		try {
@@ -133,6 +134,7 @@
 			$('bkc-access-mode').value = a.mode || 'open';
 			accessUsers = new ChipInput($('bkc-access-users'), 'user', a.allowedUserIds || []);
 			accessGroups = new ChipInput($('bkc-access-groups'), 'group', a.allowedGroupIds || []);
+			accessManagers = new ChipInput($('bkc-access-managers'), 'user', a.libraryManagerUserIds || []);
 			accessAdmins = new ChipInput($('bkc-access-admins'), 'user', a.appAdminUserIds || []);
 			syncAccessMode();
 		} catch (e) { status('bkc-access-status', t('Could not load access settings:') + ' ' + e.message); }
@@ -156,6 +158,7 @@
 					mode: $('bkc-access-mode').value,
 					allowedUserIds: accessUsers.getIds(),
 					allowedGroupIds: accessGroups.getIds(),
+					libraryManagerUserIds: accessManagers.getIds(),
 					appAdminUserIds: accessAdmins.getIds()
 				} });
 				status('bkc-access-status', t('Saved.'));
@@ -163,6 +166,325 @@
 			} catch (e) { status('bkc-access-status', e.message || t('Could not save.')); }
 		});
 		loadAccess();
+	}
+
+	/* ================= Library Dock ================= */
+
+	if ($('bkc-dock-settings-form')) {
+		var dockPicked = null;
+		var dockList = [];
+		function dockStatus(text) { status('bkc-dock-settings-status', text || ''); }
+		async function loadDocks() {
+			try { dockList = (await B.api('/api/v1/docks')).docks || []; } catch (e) { dockList = []; }
+			var list = $('bkc-dock-settings-list');
+			list.innerHTML = '';
+			B.show('bkc-dock-settings-empty', dockList.length === 0);
+			dockList.forEach(function (dock) {
+				list.appendChild(B.el('div', { className: 'bkc-item-row', role: 'listitem' }, [
+					B.el('div', { className: 'bkc-item-row__main' }, [
+						B.el('strong', { text: dock.name }),
+						B.el('div', { className: 'bkc-muted', text: t('Library') + ' #' + dock.libraryId + ' · ' + t('Threshold') + ' ' + dock.confidenceThreshold + '%' })
+					]),
+					B.el('div', { className: 'bkc-item-row__actions' }, [
+						B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--secondary', text: t('Scan now'), onClick: async function () {
+							try {
+								var r = await B.api('/api/v1/docks/' + dock.id + '/scan', { method: 'POST' });
+								dockStatus(t('Scanned') + ' ' + r.scan.scanned + ' · ' + t('filed') + ' ' + r.scan.filed);
+							} catch (e) { dockStatus(e.message || t('The scan failed.')); }
+						} }),
+						B.el('a', { className: 'bkc-btn bkc-btn--secondary', href: '/apps/bookcheck/dock', text: t('Open dock') })
+					])
+				]));
+			});
+		}
+		(async function () {
+			try {
+				var data = await B.api('/api/v1/libraries');
+				var select = $('bkc-dock-target-library');
+				select.innerHTML = '';
+				(data.libraries || []).forEach(function (lib) { select.appendChild(B.el('option', { value: String(lib.id), text: lib.name })); });
+			} catch (e) { /* empty */ }
+			await loadDocks();
+		})();
+		$('bkc-dock-pick-folder').addEventListener('click', async function () {
+			if (!window.CheckFilesPicker) { dockStatus(t('The folder picker is not available. Reload the page and try again.')); return; }
+			try {
+				var picked = await window.CheckFilesPicker.pickFile({ appId: 'bookcheck', title: t('Choose a folder'), mimeTypes: ['httpd/unix-directory'] });
+				if (!picked) return;
+				dockPicked = picked;
+				$('bkc-dock-folder').textContent = picked.path || picked.name || ('#' + picked.fileId);
+			} catch (e) { dockStatus(t('Could not open the folder picker. Try again.')); }
+		});
+		$('bkc-dock-settings-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			if (!dockPicked) { dockStatus(t('Choose a dock folder first.')); return; }
+			dockStatus(t('Saving…'));
+			try {
+				await B.api('/api/v1/docks', { method: 'POST', body: {
+					rootFileId: dockPicked.fileId,
+					libraryId: parseInt($('bkc-dock-target-library').value, 10) || 0,
+					enabled: true,
+					confidenceThreshold: parseInt($('bkc-dock-threshold').value, 10) || 85,
+					metadataMode: $('bkc-dock-metadata-mode').value,
+					autoFile: $('bkc-dock-auto-file').checked,
+					keepOriginal: $('bkc-dock-keep-original').checked
+				} });
+				dockStatus(t('Saved.'));
+				dockPicked = null;
+				$('bkc-dock-folder').textContent = t('No folder chosen');
+				await loadDocks();
+			} catch (e) { dockStatus(e.message || t('Could not save.')); }
+		});
+	}
+
+	/* ================= Email ================= */
+
+	if ($('bkc-email-provider-form')) {
+		function emailStatus(id, text) { status(id, text || ''); }
+		function row(title, meta, actions) {
+			return B.el('div', { className: 'bkc-item-row', role: 'listitem' }, [
+				B.el('div', { className: 'bkc-item-row__main' }, [
+					B.el('strong', { text: title }),
+					B.el('div', { className: 'bkc-muted', text: meta })
+				]),
+				B.el('div', { className: 'bkc-item-row__actions' }, actions || [])
+			]);
+		}
+		async function loadProviders() {
+			var data = await B.api('/api/v1/email/providers');
+			var host = $('bkc-email-providers');
+			host.innerHTML = '';
+			(data.providers || []).forEach(function (provider) {
+				var actions = [];
+				if (!provider.isDefault) {
+					actions.push(B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--secondary', text: t('Make default'), onClick: async function () {
+						await B.api('/api/v1/email/providers/' + provider.id + '/default', { method: 'POST' });
+						await loadProviders();
+					} }));
+				}
+				actions.push(B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--danger', text: t('Delete'), onClick: async function () {
+					await B.api('/api/v1/email/providers/' + provider.id, { method: 'DELETE' });
+					await loadProviders();
+				} }));
+				host.appendChild(row(provider.name + (provider.isDefault ? ' · ' + t('Default') : ''), provider.fromAddress + ' · ' + provider.host + ':' + provider.port + ' · ' + (provider.hasPassword ? t('Password saved') : t('No password')), actions));
+			});
+			updateSenderHint(data.providers || []);
+		}
+		function updateSenderHint(providers) {
+			var hint = $('bkc-email-send-hint');
+			if (!hint) return;
+			var def = providers.filter(function (p) { return p.isDefault; })[0] || providers[0];
+			hint.textContent = def
+				? t('Sender:') + ' ' + def.fromAddress + ' · ' + t('One attachment, up to 50 MB. For Kindle, add the sender to your Amazon approved sender list.')
+				: t('Add a mail identity before sending.');
+		}
+		async function loadRecipients() {
+			var data = await B.api('/api/v1/email/recipients');
+			var host = $('bkc-email-recipients');
+			var select = $('bkc-email-send-recipient');
+			host.innerHTML = '';
+			if (select) select.innerHTML = '';
+			(data.recipients || []).forEach(function (recipient) {
+				host.appendChild(row(recipient.name, recipient.email + ' · ' + (recipient.deviceType === 'kindle' ? t('Kindle') : t('Any email address')), [
+					B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--danger', text: t('Delete'), onClick: async function () {
+						await B.api('/api/v1/email/recipients/' + recipient.id, { method: 'DELETE' });
+						await loadRecipients();
+					} })
+				]));
+				if (select) select.appendChild(B.el('option', { value: String(recipient.id), text: recipient.name + ' <' + recipient.email + '>' }));
+			});
+		}
+		async function loadHistory() {
+			var data = await B.api('/api/v1/email/history?limit=25');
+			var host = $('bkc-email-history');
+			host.innerHTML = '';
+			(data.sends || []).forEach(function (send) {
+				var statusText = send.status === 'sent' ? t('Sent (mail server accepted)') : send.status === 'failed' ? t('Failed') : t('Pending');
+				var actions = [];
+				if (send.status === 'failed' || send.status === 'sent') {
+					actions.push(B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--secondary', text: t('Resend'), onClick: async function () {
+						await B.api('/api/v1/email/history/' + send.id + '/resend', { method: 'POST' });
+						await loadHistory();
+					} }));
+				}
+				host.appendChild(row(send.toAddress, statusText + ' · ' + send.subject + (send.errorCode ? ' · ' + send.errorCode : ''), actions));
+			});
+		}
+		async function loadSendBooks() {
+			try {
+				var data = await B.api('/api/v1/books?limit=200');
+				var select = $('bkc-email-send-book');
+				select.innerHTML = '';
+				(data.books || []).forEach(function (b) { select.appendChild(B.el('option', { value: String(b.id), text: b.title })); });
+			} catch (e) { /* empty */ }
+		}
+		$('bkc-email-provider-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			emailStatus('bkc-email-provider-status', t('Saving…'));
+			try {
+				await B.api('/api/v1/email/providers', { method: 'POST', body: {
+					name: $('bkc-provider-name').value,
+					fromName: $('bkc-provider-from-name').value,
+					fromAddress: $('bkc-provider-from-address').value,
+					host: $('bkc-provider-host').value,
+					port: parseInt($('bkc-provider-port').value, 10) || 587,
+					secure: $('bkc-provider-secure').value,
+					username: $('bkc-provider-username').value,
+					password: $('bkc-provider-password').value
+				} });
+				$('bkc-provider-password').value = '';
+				emailStatus('bkc-email-provider-status', t('Saved.'));
+				await loadProviders();
+			} catch (e) { emailStatus('bkc-email-provider-status', e.message || t('Could not save.')); }
+		});
+		$('bkc-email-recipient-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			emailStatus('bkc-email-recipient-status', t('Saving…'));
+			try {
+				await B.api('/api/v1/email/recipients', { method: 'POST', body: {
+					name: $('bkc-recipient-name').value,
+					email: $('bkc-recipient-email').value,
+					deviceType: $('bkc-recipient-device').value,
+					preferredFormat: $('bkc-recipient-format').value
+				} });
+				$('bkc-recipient-name').value = '';
+				$('bkc-recipient-email').value = '';
+				emailStatus('bkc-email-recipient-status', t('Saved.'));
+				await loadRecipients();
+			} catch (e) { emailStatus('bkc-email-recipient-status', e.message || t('Could not save.')); }
+		});
+		$('bkc-email-send-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			emailStatus('bkc-email-send-status', t('Sending…'));
+			try {
+				var data = await B.api('/api/v1/email/send', { method: 'POST', body: {
+					bookId: parseInt($('bkc-email-send-book').value, 10) || 0,
+					recipientId: parseInt($('bkc-email-send-recipient').value, 10) || 0
+				} });
+				var send = data.send || {};
+				emailStatus('bkc-email-send-status', send.status === 'sent' ? t('Sent (mail server accepted)') : send.status === 'failed' ? t('Failed') + (send.errorCode ? ': ' + send.errorCode : '') : t('Pending'));
+				await loadHistory();
+			} catch (e) { emailStatus('bkc-email-send-status', e.message || t('Could not send.')); }
+		});
+		(async function () {
+			try { await loadProviders(); } catch (e) { /* empty */ }
+			try { await loadRecipients(); } catch (e) { /* empty */ }
+			try { await loadHistory(); } catch (e) { /* empty */ }
+			await loadSendBooks();
+		})();
+	}
+
+	/* ================= Email groups / templates / preferences ================= */
+
+	if ($('bkc-email-group-form')) {
+		async function loadGroups() {
+			var data = await B.api('/api/v1/email/groups');
+			var host = $('bkc-email-groups');
+			host.innerHTML = '';
+			(data.groups || []).forEach(function (group) {
+				host.appendChild(B.el('div', { className: 'bkc-item-row', role: 'listitem' }, [
+					B.el('div', { className: 'bkc-item-row__main' }, [
+						B.el('strong', { text: group.name }),
+						B.el('div', { className: 'bkc-muted', text: t('Members') + ': ' + (group.recipientIds || []).length })
+					]),
+					B.el('div', { className: 'bkc-item-row__actions' }, [
+						B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--danger', text: t('Delete'), onClick: async function () {
+							await B.api('/api/v1/email/groups/' + group.id, { method: 'DELETE' });
+							await loadGroups();
+						} })
+					])
+				]));
+			});
+		}
+		async function fillGroupMembers() {
+			var data = await B.api('/api/v1/email/recipients');
+			var select = $('bkc-group-members');
+			select.innerHTML = '';
+			(data.recipients || []).forEach(function (r) { select.appendChild(B.el('option', { value: String(r.id), text: r.name + ' <' + r.email + '>' })); });
+		}
+		$('bkc-email-group-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-email-group-status', t('Saving…'));
+			try {
+				var selected = Array.prototype.slice.call($('bkc-group-members').selectedOptions).map(function (o) { return parseInt(o.value, 10); });
+				await B.api('/api/v1/email/groups', { method: 'POST', body: { name: $('bkc-group-name').value, recipientIds: selected } });
+				$('bkc-group-name').value = '';
+				status('bkc-email-group-status', t('Saved.'));
+				await loadGroups();
+			} catch (e) { status('bkc-email-group-status', e.message || t('Could not save.')); }
+		});
+		(async function () { try { await fillGroupMembers(); await loadGroups(); } catch (e) { /* empty */ } })();
+	}
+
+	if ($('bkc-email-template-form')) {
+		async function loadTemplates() {
+			var data = await B.api('/api/v1/email/templates');
+			var host = $('bkc-email-templates');
+			host.innerHTML = '';
+			(data.templates || []).forEach(function (tpl) {
+				host.appendChild(B.el('div', { className: 'bkc-item-row', role: 'listitem' }, [
+					B.el('div', { className: 'bkc-item-row__main' }, [
+						B.el('strong', { text: tpl.name + (tpl.isSystem ? ' · ' + t('Built-in') : '') }),
+						B.el('div', { className: 'bkc-muted', text: tpl.subject })
+					]),
+					B.el('div', { className: 'bkc-item-row__actions' }, tpl.isSystem ? [] : [
+						B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--danger', text: t('Delete'), onClick: async function () {
+							await B.api('/api/v1/email/templates/' + tpl.id, { method: 'DELETE' });
+							await loadTemplates();
+						} })
+					])
+				]));
+			});
+			var templateSelect = $('bkc-email-pref-template');
+			if (templateSelect) {
+				var current = templateSelect.value;
+				templateSelect.innerHTML = '';
+				(data.templates || []).forEach(function (tpl) { templateSelect.appendChild(B.el('option', { value: String(tpl.id), text: tpl.name })); });
+				if (current) templateSelect.value = current;
+			}
+		}
+		$('bkc-email-template-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-email-template-status', t('Saving…'));
+			try {
+				await B.api('/api/v1/email/templates', { method: 'POST', body: {
+					name: $('bkc-template-name').value, subject: $('bkc-template-subject').value, body: $('bkc-template-body').value
+				} });
+				$('bkc-template-name').value = '';
+				status('bkc-email-template-status', t('Saved.'));
+				await loadTemplates();
+			} catch (e) { status('bkc-email-template-status', e.message || t('Could not save.')); }
+		});
+		window.bkcReloadTemplates = loadTemplates;
+		(async function () { try { await loadTemplates(); } catch (e) { /* empty */ } })();
+	}
+
+	if ($('bkc-email-prefs-form')) {
+		async function loadPrefs() {
+			var prefs = (await B.api('/api/v1/email/preferences')).preferences || {};
+			var recipients = (await B.api('/api/v1/email/recipients')).recipients || [];
+			var select = $('bkc-email-pref-recipient');
+			select.innerHTML = '';
+			recipients.forEach(function (r) { select.appendChild(B.el('option', { value: String(r.id), text: r.name })); });
+			if (prefs.defaultRecipientId) select.value = String(prefs.defaultRecipientId);
+			var templates = (await B.api('/api/v1/email/templates')).templates || [];
+			var templateSelect = $('bkc-email-pref-template');
+			templateSelect.innerHTML = '';
+			templates.forEach(function (tpl) { templateSelect.appendChild(B.el('option', { value: String(tpl.id), text: tpl.name })); });
+			if (prefs.defaultTemplateId) templateSelect.value = String(prefs.defaultTemplateId);
+		}
+		$('bkc-email-prefs-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-email-prefs-status', t('Saving…'));
+			try {
+				await B.api('/api/v1/email/preferences', { method: 'PUT', body: {
+					defaultRecipientId: parseInt($('bkc-email-pref-recipient').value, 10) || null,
+					defaultTemplateId: parseInt($('bkc-email-pref-template').value, 10) || null
+				} });
+				status('bkc-email-prefs-status', t('Saved.'));
+			} catch (e) { status('bkc-email-prefs-status', e.message || t('Could not save.')); }
+		});
+		(async function () { try { await loadPrefs(); } catch (e) { /* empty */ } })();
 	}
 
 	/* ================= Reading ================= */
@@ -312,6 +634,252 @@
 				toast('success', t('Your BookCheck data was erased. Your files in Nextcloud are untouched.'));
 			} catch (e) { $('bkc-erase-error').textContent = e.message || t('Could not erase the data. Nothing was deleted.'); }
 		});
+	}
+
+	/* ================= Kobo ================= */
+
+	if ($('bkc-kobo-device-form')) {
+		var koboRenameId = 0;
+		function koboPrefs(prefs) {
+			$('bkc-kobo-sync-enabled').checked = !!prefs.syncEnabled;
+			$('bkc-kobo-two-way').checked = !!prefs.twoWayProgress;
+			$('bkc-kobo-highlights').checked = !!prefs.syncHighlights;
+			$('bkc-kobo-convert').checked = !!prefs.convertKepub;
+			$('bkc-kobo-hyphenation').checked = !!prefs.forceHyphenation;
+			$('bkc-kobo-reading-threshold').value = prefs.markReadingThreshold;
+			$('bkc-kobo-finished-threshold').value = prefs.markFinishedThreshold;
+			$('bkc-kobo-kepub-limit').value = prefs.kepubLimitMb;
+		}
+
+		function renderKoboDevices(devices) {
+			var host = $('bkc-kobo-devices');
+			host.innerHTML = '';
+			if (!devices.length) {
+				host.appendChild(B.el('p', { className: 'bkc-muted', text: t('No Kobo devices yet.') }));
+				return;
+			}
+			devices.forEach(function (device) {
+				var lastSync = device.lastSyncAt ? new Date(device.lastSyncAt * 1000).toLocaleString() : t('Never');
+				var row = B.el('div', { className: 'bkc-list__row', role: 'listitem' }, [
+					B.el('span', { className: 'bkc-list__main' }, [
+						B.el('strong', { text: device.name }),
+						B.el('span', { className: 'bkc-muted', text: ' ' + t('Last sync') + ': ' + lastSync })
+					])
+				]);
+				if (device.revoked) {
+					row.appendChild(B.el('span', { className: 'bkc-badge bkc-badge--muted', text: t('Revoked') }));
+				} else {
+					var rename = B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--secondary bkc-btn--small', text: t('Rename') });
+					rename.addEventListener('click', function () {
+						koboRenameId = device.id;
+						$('bkc-kobo-rename-name').value = device.name;
+						$('bkc-kobo-rename-dialog').showModal();
+						$('bkc-kobo-rename-name').focus();
+					});
+					var revoke = B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--danger bkc-btn--small', text: t('Revoke') });
+					revoke.addEventListener('click', async function () {
+						try {
+							await B.api('/api/v1/kobo/devices/' + device.id, { method: 'DELETE' });
+							await loadKobo();
+							status('bkc-kobo-device-status', t('Device revoked. It stops syncing immediately.'));
+						} catch (e) { status('bkc-kobo-device-status', e.message || t('Could not save.')); }
+					});
+					row.appendChild(rename);
+					row.appendChild(revoke);
+				}
+				host.appendChild(row);
+			});
+		}
+
+		async function loadActivity() {
+			var failures = $('bkc-kobo-failures-only').checked ? '?failures=1' : '';
+			try {
+				var data = await B.api('/api/v1/kobo/activity' + failures);
+				var body = $('bkc-kobo-activity');
+				body.innerHTML = '';
+				(data.activity || []).forEach(function (entry) {
+					var tr = B.el('tr');
+					tr.appendChild(B.el('td', { text: new Date(entry.createdAt * 1000).toLocaleString() }));
+					tr.appendChild(B.el('td', { text: entry.deviceName || '—' }));
+					tr.appendChild(B.el('td', { text: entry.eventType }));
+					tr.appendChild(B.el('td', { text: entry.result === 'failure' ? t('Failure') : t('Success') }));
+					tr.appendChild(B.el('td', { text: entry.errorClass || '—' }));
+					body.appendChild(tr);
+				});
+				if (!body.children.length) {
+					var tr = B.el('tr');
+					tr.appendChild(B.el('td', { colSpan: 5, className: 'bkc-muted', text: t('No activity yet.') }));
+					body.appendChild(tr);
+				}
+				status('bkc-kobo-activity-status', '');
+			} catch (e) { status('bkc-kobo-activity-status', e.message || t('Could not load.')); }
+		}
+
+		async function loadKobo() {
+			try {
+				var data = await B.api('/api/v1/kobo/devices');
+				renderKoboDevices(data.devices || []);
+				koboPrefs(data.preferences || {});
+				await loadActivity();
+			} catch (e) {
+				status('bkc-kobo-device-status', e.message || t('Could not load.'));
+			}
+		}
+
+		$('bkc-kobo-device-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-kobo-device-status', t('Adding…'));
+			try {
+				var data = await B.api('/api/v1/kobo/devices', { method: 'POST', body: { name: $('bkc-kobo-device-name').value.trim() } });
+				$('bkc-kobo-device-name').value = '';
+				$('bkc-kobo-sync-url').value = data.syncUrl;
+				$('bkc-kobo-endpoint-hint').textContent = data.syncUrl;
+				$('bkc-kobo-token').hidden = false;
+				$('bkc-kobo-sync-url').focus();
+				$('bkc-kobo-sync-url').select();
+				renderKoboDevices(data.devices || []);
+				status('bkc-kobo-device-status', t('Device added. Copy the URL now; it will not be shown again.'));
+			} catch (e) { status('bkc-kobo-device-status', e.message || t('Could not save.')); }
+		});
+
+		$('bkc-kobo-rename-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			try {
+				await B.api('/api/v1/kobo/devices/' + koboRenameId, { method: 'PUT', body: { name: $('bkc-kobo-rename-name').value.trim() } });
+				$('bkc-kobo-rename-dialog').close();
+				await loadKobo();
+			} catch (e) { status('bkc-kobo-device-status', e.message || t('Could not save.')); }
+		});
+
+		$('bkc-kobo-copy-url').addEventListener('click', async function () {
+			var value = $('bkc-kobo-sync-url').value;
+			try {
+				await navigator.clipboard.writeText(value);
+				status('bkc-kobo-device-status', t('Copied.'));
+			} catch (e) {
+				$('bkc-kobo-sync-url').select();
+				status('bkc-kobo-device-status', t('Could not copy. Select the URL and copy it manually.'));
+			}
+		});
+
+		$('bkc-kobo-prefs-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-kobo-prefs-status', t('Saving…'));
+			try {
+				var data = await B.api('/api/v1/kobo/preferences', { method: 'PUT', body: {
+					syncEnabled: $('bkc-kobo-sync-enabled').checked,
+					twoWayProgress: $('bkc-kobo-two-way').checked,
+					syncHighlights: $('bkc-kobo-highlights').checked,
+					convertKepub: $('bkc-kobo-convert').checked,
+					forceHyphenation: $('bkc-kobo-hyphenation').checked,
+					markReadingThreshold: parseFloat($('bkc-kobo-reading-threshold').value) || 0,
+					markFinishedThreshold: parseFloat($('bkc-kobo-finished-threshold').value) || 95,
+					kepubLimitMb: parseInt($('bkc-kobo-kepub-limit').value, 10) || 50
+				} });
+				koboPrefs(data.preferences || {});
+				status('bkc-kobo-prefs-status', t('Saved.'));
+			} catch (e) { status('bkc-kobo-prefs-status', e.message || t('Could not save.')); }
+		});
+
+		$('bkc-kobo-refresh-activity').addEventListener('click', loadActivity);
+		$('bkc-kobo-failures-only').addEventListener('change', loadActivity);
+		loadKobo();
+	}
+
+	/* ================= KOReader ================= */
+
+	if ($('bkc-koreader-device-form')) {
+		function krPrefs(prefs) {
+			$('bkc-koreader-sync-enabled').checked = !!prefs.syncEnabled;
+			$('bkc-koreader-two-way').checked = !!prefs.twoWayProgress;
+			$('bkc-koreader-highlights').checked = !!prefs.syncHighlights;
+		}
+
+		function renderKrDevices(devices) {
+			var host = $('bkc-koreader-devices');
+			host.innerHTML = '';
+			if (!devices.length) {
+				host.appendChild(B.el('p', { className: 'bkc-muted', text: t('No KOReader devices yet.') }));
+				return;
+			}
+			devices.forEach(function (device) {
+				var lastSync = device.lastSyncAt ? new Date(device.lastSyncAt * 1000).toLocaleString() : t('Never');
+				var row = B.el('div', { className: 'bkc-list__row', role: 'listitem' }, [
+					B.el('span', { className: 'bkc-list__main' }, [
+						B.el('strong', { text: device.name }),
+						B.el('span', { className: 'bkc-muted', text: ' ' + t('Last sync') + ': ' + lastSync + (device.pluginVersion ? ' · ' + t('Plugin') + ' ' + device.pluginVersion : '') })
+					])
+				]);
+				if (device.revoked) {
+					row.appendChild(B.el('span', { className: 'bkc-badge bkc-badge--muted', text: t('Revoked') }));
+				} else {
+					var revoke = B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--danger bkc-btn--small', text: t('Revoke') });
+					revoke.addEventListener('click', async function () {
+						try {
+							await B.api('/api/v1/koreader/devices/' + device.id, { method: 'DELETE' });
+							await loadKr();
+							status('bkc-koreader-device-status', t('Device revoked. It stops syncing immediately.'));
+						} catch (e) { status('bkc-koreader-device-status', e.message || t('Could not save.')); }
+					});
+					row.appendChild(revoke);
+				}
+				host.appendChild(row);
+			});
+		}
+
+		function renderKrSummary(summary) {
+			var host = $('bkc-koreader-summary');
+			host.innerHTML = '';
+			[
+				[t('Matched books'), summary.matchedBooks || 0],
+				[t('Stale positions'), summary.staleBooks || 0],
+				[t('Pending deletes'), summary.pendingDeletes || 0]
+			].forEach(function (entry) {
+				host.appendChild(B.el('span', { className: 'bkc-badge bkc-badge--neutral', text: entry[0] + ': ' + entry[1] }));
+			});
+		}
+
+		async function loadKr() {
+			try {
+				var data = await B.api('/api/v1/koreader/devices');
+				renderKrDevices(data.devices || []);
+				krPrefs(data.preferences || {});
+				renderKrSummary(data.summary || {});
+			} catch (e) {
+				status('bkc-koreader-device-status', e.message || t('Could not load.'));
+			}
+		}
+
+		$('bkc-koreader-device-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-koreader-device-status', t('Adding…'));
+			try {
+				var data = await B.api('/api/v1/koreader/devices', { method: 'POST', body: { name: $('bkc-koreader-device-name').value.trim() } });
+				$('bkc-koreader-device-name').value = '';
+				$('bkc-koreader-credential-value').value = data.credential;
+				$('bkc-koreader-credential').hidden = false;
+				$('bkc-koreader-credential-value').focus();
+				$('bkc-koreader-credential-value').select();
+				renderKrDevices(data.devices || []);
+				status('bkc-koreader-device-status', t('Sync password created. Copy it now; it will not be shown again.'));
+			} catch (e) { status('bkc-koreader-device-status', e.message || t('Could not save.')); }
+		});
+
+		$('bkc-koreader-prefs-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-koreader-prefs-status', t('Saving…'));
+			try {
+				var data = await B.api('/api/v1/koreader/preferences', { method: 'PUT', body: {
+					syncEnabled: $('bkc-koreader-sync-enabled').checked,
+					twoWayProgress: $('bkc-koreader-two-way').checked,
+					syncHighlights: $('bkc-koreader-highlights').checked
+				} });
+				krPrefs(data.preferences || {});
+				status('bkc-koreader-prefs-status', t('Saved.'));
+			} catch (e) { status('bkc-koreader-prefs-status', e.message || t('Could not save.')); }
+		});
+
+		loadKr();
 	}
 
 })();

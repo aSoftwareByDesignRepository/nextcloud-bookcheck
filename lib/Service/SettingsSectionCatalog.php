@@ -28,7 +28,7 @@ final class SettingsSectionCatalog
 	/** @var list<string> app-admin only */
 	public const ADMIN_SECTIONS = [
 		'access', 'sharing', 'opds', 'conversion',
-		'dock', 'metadata', 'kobo', 'koreader', 'hardcover', 'email', 'requests', 'ai', 'agent',
+		'dock', 'metadata', 'requests', 'ai', 'agent',
 	];
 
 	public function isSection(string $section): bool

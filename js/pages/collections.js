@@ -111,6 +111,9 @@
 		$('bkc-collection-edit').hidden = !c.canEdit;
 		$('bkc-collection-visibility').hidden = !isOwner;
 		$('bkc-collection-visibility').textContent = c.visibility === 'shared' ? t('Make private') : t('Share');
+		$('bkc-collection-kobo').hidden = !isOwner;
+		$('bkc-collection-kobo').textContent = c.syncKobo ? t('Stop syncing to Kobo') : t('Sync to Kobo');
+		$('bkc-collection-kobo').setAttribute('aria-pressed', c.syncKobo ? 'true' : 'false');
 		$('bkc-collection-transfer').hidden = !isOwner;
 		$('bkc-collection-delete').hidden = !isOwner;
 		$('bkc-collection-leave').hidden = isOwner;
@@ -180,6 +183,18 @@
 	}
 
 	/* ---------------- create / edit ---------------- */
+
+	$('bkc-collection-kobo')?.addEventListener('click', async function () {
+		var c = state.current;
+		if (!c) return;
+		try {
+			var data = await B.api('/api/v1/collections/' + c.id, { method: 'PUT', body: { syncKobo: !c.syncKobo } });
+			state.current = data.collection;
+			renderDetail();
+			await loadList();
+			toast('success', data.collection.syncKobo ? t('This collection syncs to Kobo.') : t('This collection no longer syncs to Kobo.'));
+		} catch (e) { toast('error', e.message); }
+	});
 
 	$('bkc-new-collection')?.addEventListener('click', function () { $('bkc-collection-create-form').reset(); $('bkc-collection-create-error').textContent = ''; openDialog('bkc-collection-create-dialog'); });
 	$('bkc-new-collection-empty')?.addEventListener('click', function () { $('bkc-collection-create-form').reset(); $('bkc-collection-create-error').textContent = ''; openDialog('bkc-collection-create-dialog'); });

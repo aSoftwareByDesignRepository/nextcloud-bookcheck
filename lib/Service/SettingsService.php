@@ -37,6 +37,11 @@ class SettingsService {
 	/** @param list<string> $ids */
 	public function setAppAdminUserIds(array $ids): void { $this->setJsonList('app_admin_user_ids', $ids); }
 
+	/** @return list<string> */
+	public function getLibraryManagerUserIds(): array { return $this->getJsonList('library_manager_user_ids'); }
+	/** @param list<string> $ids */
+	public function setLibraryManagerUserIds(array $ids): void { $this->setJsonList('library_manager_user_ids', $ids); }
+
 	public function getBool(string $key, bool $default = false): bool {
 		$raw = $this->config->getAppValue(Application::APP_ID, $key, $default ? '1' : '0');
 		return $raw === '1' || $raw === 'true';

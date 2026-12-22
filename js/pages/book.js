@@ -435,6 +435,47 @@
 		} catch (e) { toast('error', e.message); }
 	});
 
+	/* ---------------- send by email ---------------- */
+
+	var sendRecipients = [];
+	function updateSendHint() {
+		var select = $('bkc-send-email-recipient');
+		var hint = $('bkc-send-email-hint');
+		if (!select || !hint) return;
+		var recipient = sendRecipients.filter(function (r) { return String(r.id) === select.value; })[0];
+		hint.textContent = recipient && recipient.deviceType === 'kindle'
+			? t('Kindle: the subject is set to “convert” and only EPUB or PDF can be sent. Add the sender address to your Amazon approved sender list.')
+			: t('One attachment, up to 50 MB.');
+	}
+	$('bkc-book-send-email')?.addEventListener('click', async function () {
+		var select = $('bkc-send-email-recipient');
+		select.innerHTML = '';
+		$('bkc-send-email-status').textContent = '';
+		try { sendRecipients = (await B.api('/api/v1/email/recipients')).recipients || []; } catch (e) { sendRecipients = []; }
+		var empty = sendRecipients.length === 0;
+		B.show('bkc-send-email-empty', empty);
+		$('bkc-send-email-submit').disabled = empty;
+		sendRecipients.forEach(function (r) { select.appendChild(B.el('option', { value: String(r.id), text: r.name + ' <' + r.email + '>' })); });
+		updateSendHint();
+		$('bkc-send-email-dialog').showModal();
+	});
+	$('bkc-send-email-recipient')?.addEventListener('change', updateSendHint);
+	$('bkc-send-email-form')?.addEventListener('submit', async function (ev) {
+		ev.preventDefault();
+		var status = $('bkc-send-email-status');
+		status.textContent = t('Sending…');
+		try {
+			var data = await B.api('/api/v1/email/send', { method: 'POST', body: {
+				bookId: state.book ? state.book.id : bookId,
+				recipientId: parseInt($('bkc-send-email-recipient').value, 10)
+			} });
+			var send = data.send || {};
+			status.textContent = send.status === 'sent' ? t('Sent (mail server accepted)') : send.status === 'failed' ? t('Failed') + (send.errorCode ? ': ' + send.errorCode : '') : t('Pending');
+		} catch (e) {
+			status.textContent = (e.fields && e.fields.format) ? t('This format cannot be sent to that recipient.') : (e.message || t('Could not send.'));
+		}
+	});
+
 	document.querySelectorAll('[data-bkc-close]').forEach(function (btn) {
 		btn.addEventListener('click', function () { var d = btn.closest('dialog'); if (d && d.open) d.close(); });
 	});

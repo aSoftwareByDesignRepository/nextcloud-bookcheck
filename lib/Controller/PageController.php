@@ -35,6 +35,7 @@ class PageController extends Controller {
 		private IConfig $config,
 		private SettingsSectionCatalog $settingsSections,
 		private MobileAppLinks $mobileAppLinks,
+		private \OCA\BookCheck\Service\MailPermissionService $mailPermissions,
 		private ?string $userId,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -74,6 +75,16 @@ class PageController extends Controller {
 	public function collections(): TemplateResponse {
 		$l = $this->l10nFactory->get(Application::APP_ID);
 		return $this->page('collections', $l->t('Collections'), 'collections', $l->t('Group books the way you think about them.'), ['view' => 'collections']);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function dock(): TemplateResponse {
+		$l = $this->l10nFactory->get(Application::APP_ID);
+		$uid = (string)($this->userId ?? '');
+		return $this->page('dock', $l->t('Library Dock'), 'dock', $l->t('Review incoming books before they join a library.'), ['view' => 'dock'], [
+			'isManager' => $uid !== '' && $this->access->canManageLibrary($uid),
+		]);
 	}
 
 	#[NoAdminRequired]
@@ -141,6 +152,7 @@ class PageController extends Controller {
 		return $this->page('settings', $l->t('Settings'), 'settings', $this->settingsSections->help($l, $section), ['view' => 'settings', 'section' => $section], [
 			'settingsSection' => $section,
 			'isAppAdmin' => $isAppAdmin,
+			'mailCanSend' => $uid !== '' && $this->mailPermissions->canSend($uid),
 		]);
 	}
 
@@ -163,6 +175,7 @@ class PageController extends Controller {
 		$nav = [
 			['label' => $l->t('Library'), 'items' => [
 				$this->navItem('library', $l->t('Library'), $l->t('Browse and read your books'), $this->urlGenerator->linkToRoute('bookcheck.page.library'), 'library', $pageId === 'library'),
+				$this->navItem('dock', $l->t('Library Dock'), $l->t('Review incoming books'), $this->urlGenerator->linkToRoute('bookcheck.page.dock'), 'inbox', $pageId === 'dock'),
 				$this->navItem('collections', $l->t('Collections'), $l->t('Shelves and saved groups'), $this->urlGenerator->linkToRoute('bookcheck.page.collections'), 'layers', $pageId === 'collections'),
 				$this->navItem('scopes', $l->t('Smart scopes'), $l->t('Saved live filters'), $this->urlGenerator->linkToRoute('bookcheck.page.scopes'), 'filter', $pageId === 'scopes'),
 				$this->navItem('highlights', $l->t('Highlights'), $l->t('Notes and highlights'), $this->urlGenerator->linkToRoute('bookcheck.page.highlights'), 'marker', $pageId === 'highlights'),

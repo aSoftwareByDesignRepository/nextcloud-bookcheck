@@ -60,6 +60,7 @@ BookCheck macht aus den Büchern, die bereits in Ihren Nextcloud-Dateien liegen,
 	<background-jobs>
 		<job>OCA\BookCheck\BackgroundJob\ScanJob</job>
 		<job>OCA\BookCheck\BackgroundJob\ConversionJob</job>
+		<job>OCA\BookCheck\BackgroundJob\MailSendJob</job>
 	</background-jobs>
 	<commands>
 		<command>OCA\BookCheck\Command\ConversionWorker</command>

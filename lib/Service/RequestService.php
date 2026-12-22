@@ -9,6 +9,7 @@ use OCA\BookCheck\Exception\ForbiddenException;
 use OCA\BookCheck\Exception\NotFoundException;
 use OCA\BookCheck\Exception\ValidationException;
 use OCA\BookCheck\Migration\Schema;
+use OCA\BookCheck\Flow\FlowEvents;
 use OCA\BookCheck\Util\RequestStateMachine;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -33,6 +34,7 @@ class RequestService
 		private AccessControlService $access,
 		private BookService $books,
 		private AuditService $audit,
+		private FlowEvents $flowEvents,
 	) {
 	}
 
@@ -128,7 +130,7 @@ class RequestService
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('r.*')->from(Schema::REQUESTS, 'r');
 		if ($all) {
-			if (!$this->access->isAppAdmin($userId)) {
+			if (!$this->access->canManageLibrary($userId)) {
 				throw new NotFoundException();
 			}
 		} else {
@@ -220,10 +222,18 @@ class RequestService
 			$qb->set('book_id', $qb->createNamedParameter((int)$extra['book_id'], IQueryBuilder::PARAM_INT));
 		}
 		$qb->where($qb->expr()->eq('id', $qb->createNamedParameter($requestId, IQueryBuilder::PARAM_INT)))
-			->andWhere($qb->expr()->eq('state', $qb->createNamedParameter($from)))
-			->executeStatement();
+			->andWhere($qb->expr()->eq('state', $qb->createNamedParameter($from)));
+		$updated = $qb->executeStatement();
+		if ($updated === 0) {
+			// Two writers read the same state: the CAS update lets exactly one
+			// win, and the loser must not append a duplicate event.
+			throw new ConflictException('This request changed in the meantime. Reload and try again.', ['code' => 'request_state_changed']);
+		}
 		$this->event($requestId, $userId, $to, ['from' => $from, 'note' => $note]);
 		$this->audit->log($userId, 'request.' . $to, 'request', (string)$requestId, ['from' => $from]);
+		if ($to === RequestStateMachine::AVAILABLE) {
+			$this->flowEvents->requestAvailable($userId, $requestId);
+		}
 		return $this->get($userId, $requestId);
 	}
 
@@ -276,7 +286,10 @@ class RequestService
 				'created_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
 			])->executeStatement();
 			$this->event($requestId, $userId, 'joined');
-		} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 			// Idempotent join.
 		}
 	}
@@ -307,7 +320,7 @@ class RequestService
 	/** @param array<string,mixed> $row */
 	private function roleFor(string $userId, array $row): string
 	{
-		if ($this->access->isAppAdmin($userId)) {
+		if ($this->access->canManageLibrary($userId)) {
 			return RequestStateMachine::ROLE_MODERATOR;
 		}
 		return (string)$row['user_id'] === $userId ? RequestStateMachine::ROLE_OWNER : 'none';
@@ -327,7 +340,7 @@ class RequestService
 		}
 		$visible = (string)$row['user_id'] === $userId
 			|| $this->isWatching($userId, $requestId)
-			|| $this->access->isAppAdmin($userId);
+			|| $this->access->canManageLibrary($userId);
 		if (!$visible) {
 			throw new NotFoundException();
 		}
@@ -353,7 +366,7 @@ class RequestService
 	/** @return list<array<string,mixed>> */
 	private function eventsFor(string $userId, int $requestId): array
 	{
-		if (!$this->access->isAppAdmin($userId)) {
+		if (!$this->access->canManageLibrary($userId)) {
 			return [];
 		}
 		$qb = $this->db->getQueryBuilder();

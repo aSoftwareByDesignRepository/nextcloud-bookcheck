@@ -227,7 +227,10 @@ class ClippingsImportService
 				'updated_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
 			])->executeStatement();
 			return 'created';
-		} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 			// INV-7: concurrent re-import → idempotent duplicate.
 			return 'duplicates';
 		}

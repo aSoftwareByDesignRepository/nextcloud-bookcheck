@@ -37,6 +37,7 @@
 			<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-collection-add-books"><?php p($l->t('Add books')); ?></button>
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-collection-edit"><?php p($l->t('Edit')); ?></button>
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-collection-visibility"><?php p($l->t('Share')); ?></button>
+			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-collection-kobo" aria-pressed="false"><?php p($l->t('Sync to Kobo')); ?></button>
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-collection-transfer"><?php p($l->t('Transfer')); ?></button>
 			<button type="button" class="bkc-btn bkc-btn--danger" id="bkc-collection-delete"><?php p($l->t('Delete')); ?></button>
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-collection-leave"><?php p($l->t('Leave')); ?></button>

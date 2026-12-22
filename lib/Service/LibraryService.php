@@ -77,7 +77,10 @@ class LibraryService
 				'updated_at' => $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT),
 			])->executeStatement();
 			$id = (int)$qb->getLastInsertId();
-		} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 			// INV-7: concurrent create → idempotent existing-row return.
 			$existing = $this->findByUserAndRoot($userId, $rootFileId);
 			if ($existing === null) {
@@ -360,7 +363,10 @@ class LibraryService
 		try {
 			$insert->executeStatement();
 			return (int)$insert->getLastInsertId();
-		} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 			// INV-7: concurrent scan of the same file → return the existing row.
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('id')->from(Schema::FILE_META)
@@ -406,7 +412,10 @@ class LibraryService
 					'updated_at' => $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT),
 				])->executeStatement();
 				return ['outcome' => 'added', 'bookId' => (int)$qb->getLastInsertId()];
-			} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+			} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 				// Another scan won the race; fall through to the update.
 				$qb = $this->db->getQueryBuilder();
 				$qb->select('id', 'file_meta_id')->from(Schema::USER_BOOKS)

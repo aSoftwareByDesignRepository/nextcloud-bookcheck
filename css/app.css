@@ -4,6 +4,10 @@
  * css/common/* (synced from apps/_shared/check-shell). Only extend here with
  * app-owned classes; never restyle pack-owned components.
  */
+/* ── bkc token definitions ──────────────────────────────────────────── */
+--bkc-text-muted: var(--color-text-maxcontrast);
+--bkc-surface: var(--color-main-background);
+--bkc-surface-soft: var(--color-background-dark);
 
 /* ---------- Shared page pieces not owned by the pack ---------- */
 .bkc-row {
@@ -1468,4 +1472,19 @@ body.bkc-reader-focus #content .bkc-reader-toc {
 	#app-navigation.bkc-nav .bkc-nav__disclosure[open] > .bkc-nav__list {
 		animation: none;
 	}
+}
+
+/* §3.6.0 control-border baseline: NC core's disabled rule is (0,2,1), so the
+   ID scope is required. Recolours only borders that are already drawn. */
+#app-content input:not([type='range'], [type='hidden'], [type='color'], [type='file'], [type='image'], [type='submit'], [type='button'], [type='reset'], .form-input--error, .form-input--success, .form-input--warning, .has-error, [aria-invalid='true'], .has-error *),
+#app-content select:not(.form-input--error, .form-input--success, .form-input--warning, [aria-invalid='true'], .has-error *),
+#app-content textarea:not(.form-input--error, .form-input--success, .form-input--warning, [aria-invalid='true'], .has-error *),
+#app-content button:not(.primary, .error, .warning, .success, .danger, .button-vue),
+#app-content .button:not(.primary, .error, .warning, .success, .danger),
+.oc-dialog input:not([type='range'], [type='hidden'], [type='color'], [type='file']),
+.oc-dialog select,
+.oc-dialog textarea,
+.oc-dialog button:not(.primary, .error, .warning, .success, .danger, .button-vue),
+.oc-dialog .button:not(.primary, .error, .warning, .success, .danger) {
+	border-color: var(--bkc-form-border, var(--color-border-maxcontrast, var(--color-border)));
 }

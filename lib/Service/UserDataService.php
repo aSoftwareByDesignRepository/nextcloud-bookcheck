@@ -43,6 +43,7 @@ class UserDataService
 		'bkc_daily_stats',
 		'bkc_conversion_jobs',
 		'bkc_import_runs',
+		'bkc_idempotency',
 	];
 
 	public function __construct(

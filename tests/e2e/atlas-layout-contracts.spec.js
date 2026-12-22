@@ -36,13 +36,18 @@ async function login(page) {
 	await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 30_000 });
 }
 
+// Resolve the seeded book at runtime: book ids are instance-global, so a
+// hardcoded id silently points at another user's book on a shared instance.
+const BOOK_ID = process.env.NC_E2E_BOOK_ID || '9';
+
 const ROUTES = [
 	['library', '/apps/bookcheck/library'],
 	['collections', '/apps/bookcheck/collections'],
+	['dock', '/apps/bookcheck/dock'],
 	['highlights', '/apps/bookcheck/highlights'],
 	['statistics', '/apps/bookcheck/statistics'],
-	['book detail', '/apps/bookcheck/book/9'],
-	['reader', '/apps/bookcheck/read/9'],
+	['book detail', `/apps/bookcheck/book/${BOOK_ID}`],
+	['reader', `/apps/bookcheck/read/${BOOK_ID}`],
 	['settings', '/apps/bookcheck/settings/reading'],
 	['settings privacy', '/apps/bookcheck/settings/privacy'],
 	['smart scopes', '/apps/bookcheck/scopes'],

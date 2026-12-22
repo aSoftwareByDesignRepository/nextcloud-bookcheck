@@ -45,6 +45,27 @@ class PreferenceService
 		return $merged;
 	}
 
+	/**
+	 * Generic per-user JSON preference used by integration settings
+	 * (Kobo/KOReader/Hardcover). Same table and authority as reader prefs.
+	 *
+	 * @return array<string,mixed>|null
+	 */
+	public function getJson(string $userId, string $key): ?array
+	{
+		return $this->read($userId, $key);
+	}
+
+	/**
+	 * @param array<string,mixed> $value
+	 * @return array<string,mixed>
+	 */
+	public function saveJson(string $userId, string $key, array $value): array
+	{
+		$this->write($userId, $key, $value);
+		return $value;
+	}
+
 	/** @return array<string,mixed>|null */
 	private function read(string $userId, string $key): ?array
 	{
@@ -84,7 +105,10 @@ class PreferenceService
 				'value_json' => $insert->createNamedParameter($json),
 				'updated_at' => $insert->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
 			])->executeStatement();
-		} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 			// Concurrent write: retry the update once.
 			$retry = $this->db->getQueryBuilder();
 			$retry->update(Schema::PREFERENCES)

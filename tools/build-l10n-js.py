@@ -13,12 +13,14 @@ Usage:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 APP = 'bookcheck'
 L10N = Path(__file__).resolve().parent.parent / 'l10n'
-LANGS = ['en', 'de']
+LANGS = ['en', 'de', 'da', 'es', 'fr', 'it', 'nb', 'nl', 'pl', 'pt', 'pt_BR',
+         'ru', 'sv', 'tr', 'zh_CN', 'zh_TW']
 
 # English singular → plural msgid pairs used through window.n(). The JS bundle
 # stores them under Nextcloud's combined key `_singular_::_plural_` with an
@@ -30,20 +32,49 @@ PLURAL_PAIRS = {
     '%n rule': '%n rules',
     '%n entry': '%n entries',
     '%n book matches': '%n books match',
+    '%n book selected': '%n books selected',
     '%n page': '%n pages',
 }
-# German forms for one/other (German plural rule: n != 1).
-DE_PLURALS = {
-    '%n book': ['%n Buch', '%n Bücher'],
-    '%n day': ['%n Tag', '%n Tage'],
-    '%n book finished': ['%n Buch beendet', '%n Bücher beendet'],
-    '%n rule': ['%n Regel', '%n Regeln'],
-    '%n entry': ['%n Eintrag', '%n Einträge'],
-    '%n book matches': ['%n Buch passt', '%n Bücher passen'],
-    '%n page': ['%n Seite', '%n Seiten'],
+# Singular/plural values are pulled from each locale's own .json. Locales with
+# nplurals=3 additionally need the middle ("few") form, which has no msgid —
+# authored here only.
+PLURAL_EXTRA = {
+    'pl': {
+        '%n book': '%n książki',
+        '%n day': '%n dni',
+        '%n book finished': '%n książki przeczytane',
+        '%n rule': '%n reguły',
+        '%n entry': '%n wpisy',
+        '%n book matches': '%n książki pasują',
+        '%n book selected': '%n książki wybrane',
+        '%n page': '%n strony',
+    },
+    'ru': {
+        '%n book': '%n книги',
+        '%n day': '%n дня',
+        '%n book finished': '%n книги прочитаны',
+        '%n rule': '%n правила',
+        '%n entry': '%n записи',
+        '%n book matches': '%n книги подходят',
+        '%n book selected': 'Выбрано %n книги',
+        '%n page': '%n страницы',
+    },
 }
-# Nextcloud plural formula per language (same one/other rule for en and de).
-PLURAL_FORMULA = 'nplurals=2; plural=(n != 1);'
+
+
+def nplurals(lang: str, data: dict) -> int:
+    header = data.get('pluralForm', '')
+    match = re.search(r'nplurals=(\d+)', header)
+    return int(match.group(1)) if match else 2
+
+
+def plural_forms(lang: str, data: dict, singular: str, plural: str) -> list:
+    translations = data['translations']
+    forms = [translations[singular], translations[plural]]
+    extra = PLURAL_EXTRA.get(lang, {}).get(singular)
+    if extra is not None:
+        forms.insert(1, extra)
+    return forms[:nplurals(lang, data)]
 
 
 def bundle(lang: str) -> str:
@@ -52,10 +83,9 @@ def bundle(lang: str) -> str:
     entries: dict[str, object] = {}
     for key in sorted(translations):
         entries[key] = translations[key]
-    if lang == 'de':
-        for singular, plural in PLURAL_PAIRS.items():
-            if singular in translations:
-                entries[f'_{singular}_::_{plural}_'] = DE_PLURALS[singular]
+    for singular, plural in PLURAL_PAIRS.items():
+        if singular in translations:
+            entries[f'_{singular}_::_{plural}_'] = plural_forms(lang, data, singular, plural)
     lines = []
     for key in sorted(entries):
         value = entries[key]
@@ -65,7 +95,7 @@ def bundle(lang: str) -> str:
         'OC.L10N.register(\n'
         f'\t"{APP}",\n'
         '\t{\n' + body + '\n\t},\n'
-        f'\t"{PLURAL_FORMULA}"\n'
+        f'\t"{data.get("pluralForm", "nplurals=2; plural=(n != 1);")}"\n'
         ');\n'
     )
 

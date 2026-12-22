@@ -7,8 +7,12 @@ namespace OCA\BookCheck\Service;
 use OCP\IGroupManager;
 
 /**
- * FM-01 access door. Default is open (matches spec: access door exists, mode Open/Restricted).
- * Admin-group members and explicitly configured app admins are always allowed.
+ * FM-01 access door + role resolution. The access door decides whether a
+ * user may enter at all; the role decides what they may do inside.
+ *
+ * Nextcloud admins and configured app admins always pass the door. Library
+ * managers do not bypass it: the door stays authoritative for everyone but
+ * admins, and the manager role only adds capabilities once inside.
  */
 class AccessControlService {
 	public function __construct(
@@ -38,6 +42,27 @@ class AccessControlService {
 		return false;
 	}
 
+	/**
+	 * Highest role for a user: app_admin > library_manager > reader > none.
+	 * The door is the outer gate, so a user it rejects has no role.
+	 */
+	public function effectiveRole(string $uid): string {
+		if (!$this->canUseApp($uid)) {
+			return 'none';
+		}
+		if ($this->isAppAdmin($uid)) {
+			return AppRoleCatalog::APP_ADMIN;
+		}
+		if ($this->isLibraryManager($uid)) {
+			return AppRoleCatalog::LIBRARY_MANAGER;
+		}
+		return AppRoleCatalog::READER;
+	}
+
+	public function canManageLibrary(string $uid): bool {
+		return AppRoleCatalog::rank($this->effectiveRole($uid)) >= AppRoleCatalog::rank(AppRoleCatalog::LIBRARY_MANAGER);
+	}
+
 	public function isAppAdmin(string $uid): bool {
 		if ($uid === '') {
 			return false;
@@ -46,5 +71,12 @@ class AccessControlService {
 			return true;
 		}
 		return in_array($uid, $this->settings->getAppAdminUserIds(), true);
+	}
+
+	public function isLibraryManager(string $uid): bool {
+		if ($uid === '') {
+			return false;
+		}
+		return in_array($uid, $this->settings->getLibraryManagerUserIds(), true);
 	}
 }

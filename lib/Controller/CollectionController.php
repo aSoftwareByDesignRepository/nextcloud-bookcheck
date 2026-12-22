@@ -111,6 +111,10 @@ class CollectionController extends Controller
 					$fields[$key] = $this->request->getParam($key);
 				}
 			}
+			if ($this->request->getParam('syncKobo') !== null) {
+				$value = $this->request->getParam('syncKobo');
+				$fields['syncKobo'] = $value === true || $value === 1 || $value === '1' || $value === 'true';
+			}
 			return ['collection' => $this->collections->update($this->uid(), $this->id($collectionId), $fields)];
 		});
 	}

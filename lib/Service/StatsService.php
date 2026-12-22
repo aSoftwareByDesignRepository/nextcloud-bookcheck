@@ -177,7 +177,10 @@ class StatsService
 				'annual_books' => $qb->createNamedParameter($current['annualBooks'], IQueryBuilder::PARAM_INT),
 				'updated_at' => $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT),
 			])->executeStatement();
-		} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 			$qb = $this->db->getQueryBuilder();
 			$qb->update(Schema::GOALS)
 				->set('daily_minutes', $qb->createNamedParameter($current['dailyMinutes'], IQueryBuilder::PARAM_INT))

@@ -146,6 +146,13 @@ class CollectionService
 			$qb->set('description', $qb->createNamedParameter($this->validDescription($fields['description'])));
 			$changed[] = 'description';
 		}
+		if (array_key_exists('syncKobo', $fields)) {
+			if ($role !== CollectionRoleCatalog::OWNER) {
+				throw new \OCA\BookCheck\Exception\ForbiddenException('Only the owner can change Kobo sync for a collection.');
+			}
+			$qb->set('sync_kobo', $qb->createNamedParameter($fields['syncKobo'] ? 1 : 0, IQueryBuilder::PARAM_INT));
+			$changed[] = 'syncKobo';
+		}
 		if (array_key_exists('visibility', $fields)) {
 			if ($role !== CollectionRoleCatalog::OWNER) {
 				throw new \OCA\BookCheck\Exception\ForbiddenException('Only the owner can change who a collection is shared with.');
@@ -226,10 +233,14 @@ class CollectionService
 				'position' => $qb->createNamedParameter($position, IQueryBuilder::PARAM_INT),
 				'added_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
 			])->executeStatement();
-		} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 			// Idempotent add: already a member.
 		}
 		$this->audit->log($userId, 'collection.item_added', 'collection', (string)$collectionId, ['fileId' => $fileId]);
+		$this->touch($collectionId);
 		return $this->get($userId, $collectionId);
 	}
 
@@ -242,6 +253,7 @@ class CollectionService
 			->andWhere($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
 			->executeStatement();
 		$this->audit->log($userId, 'collection.item_removed', 'collection', (string)$collectionId, ['fileId' => $fileId]);
+		$this->touch($collectionId);
 		return $this->get($userId, $collectionId);
 	}
 
@@ -265,6 +277,7 @@ class CollectionService
 				->executeStatement();
 			$position++;
 		}
+		$this->touch($collectionId);
 		return $this->get($userId, $collectionId);
 	}
 
@@ -319,7 +332,10 @@ class CollectionService
 				'granted_by' => $qb->createNamedParameter($userId),
 				'created_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
 			])->executeStatement();
-		} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 			throw new ValidationException('That person or group already has access.', ['principal' => 'exists']);
 		}
 		$this->audit->log($userId, 'collection.grant_added', 'collection', (string)$collectionId, [
@@ -327,6 +343,7 @@ class CollectionService
 			'principalId' => $principal['id'],
 			'role' => $role,
 		]);
+		$this->touch($collectionId);
 		return $this->get($userId, (int)$collection['id']);
 	}
 
@@ -351,6 +368,7 @@ class CollectionService
 			'principalType' => (string)$grant['principal_type'],
 			'principalId' => (string)$grant['principal_id'],
 		]);
+		$this->touch($collectionId);
 		return $this->get($userId, $collectionId);
 	}
 
@@ -417,6 +435,17 @@ class CollectionService
 			throw new ValidationException('Your access comes from a group or circle; ask the owner to remove it.', ['collection' => 'group_grant']);
 		}
 		$this->audit->log($userId, 'collection.left', 'collection', (string)$collectionId, []);
+		$this->touch($collectionId);
+	}
+
+	/** Grant/item changes are collection changes: bump the sync watermark. */
+	private function touch(int $collectionId): void
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(Schema::COLLECTIONS)
+			->set('updated_at', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($collectionId, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
 	}
 
 	/**
@@ -497,6 +526,7 @@ class CollectionService
 			'description' => $row['description'] ?? null,
 			'ownerId' => (string)$row['owner_user_id'],
 			'visibility' => (string)($row['visibility'] ?? 'private'),
+			'syncKobo' => (int)($row['sync_kobo'] ?? 0) === 1,
 			'role' => $role,
 			'visibleItemCount' => $visibleCount,
 			'canEdit' => in_array($role, CollectionRoleCatalog::EDIT_ROLES, true),

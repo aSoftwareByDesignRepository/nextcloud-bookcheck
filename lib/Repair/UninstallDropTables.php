@@ -39,7 +39,15 @@ final class UninstallDropTables implements IRepairStep
 			$output->info('bookcheck: preserving data on disable. Tables, settings and caches are kept until the app is removed.');
 			return;
 		}
+		$this->dropAll($output);
+	}
 
+	/**
+	 * The destructive half, separated so it can be exercised against mocks
+	 * (a disposable-instance simulation) without removing the live app.
+	 */
+	public function dropAll(IOutput $output): void
+	{
 		$provider = $this->db->getDatabaseProvider();
 		$fkChecksDisabled = false;
 		if ($provider === IDBConnection::PLATFORM_MYSQL) {

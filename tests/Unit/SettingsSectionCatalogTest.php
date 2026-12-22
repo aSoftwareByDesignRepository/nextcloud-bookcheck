@@ -31,6 +31,16 @@ final class SettingsSectionCatalogTest extends TestCase
 		$this->assertTrue($this->catalog->isSection(SettingsSectionCatalog::DEFAULT_SECTION));
 	}
 
+	public function testSectionRosterIsExact(): void
+	{
+		// Pins the roster: a section silently dropped from the catalog would
+		// otherwise fall back to the default page (found 2026-12-22, email).
+		self::assertSame(
+			['reading', 'library', 'privacy', 'access', 'sharing', 'opds', 'conversion', 'dock', 'metadata', 'kobo', 'koreader', 'hardcover', 'email', 'requests', 'ai', 'agent'],
+			SettingsSectionCatalog::SECTIONS,
+		);
+	}
+
 	public function testAdminSectionsAreASubsetOfSections(): void
 	{
 		foreach (SettingsSectionCatalog::ADMIN_SECTIONS as $section) {

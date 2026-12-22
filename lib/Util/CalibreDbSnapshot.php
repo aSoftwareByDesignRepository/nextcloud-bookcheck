@@ -180,6 +180,58 @@ final class CalibreDbSnapshot
 		return array_values($books);
 	}
 
+	/**
+	 * Custom columns are never guessed into first-class fields: this returns
+	 * the declared columns and their simple values so the caller can apply an
+	 * explicit mapping (text/series only) and report the rest as skipped.
+	 *
+	 * @return array{
+	 *   columns:list<array{id:int,label:string,name:string,datatype:string}>,
+	 *   values:array<int,array<string,mixed>>
+	 * }
+	 */
+	public function readCustomColumns(\SQLite3 $db): array
+	{
+		$columns = [];
+		$result = $db->query('SELECT id, label, name, datatype FROM custom_columns ORDER BY id ASC LIMIT 200');
+		if ($result instanceof \SQLite3Result) {
+			while ($row = $result->fetchArray(SQLITE3_ASSOC)) {
+				$columns[] = [
+					'id' => (int)$row['id'],
+					'label' => (string)($row['label'] ?? ''),
+					'name' => (string)($row['name'] ?? ''),
+					'datatype' => strtolower((string)($row['datatype'] ?? '')),
+				];
+			}
+			$result->finalize();
+		}
+		$values = [];
+		foreach ($columns as $column) {
+			if (!in_array($column['datatype'], ['text', 'series'], true)) {
+				continue;
+			}
+			$table = 'custom_column_' . $column['id'];
+			if ($column['datatype'] === 'series') {
+				$sql = 'SELECT cc.book, s.name AS value FROM ' . $table . ' cc LEFT JOIN series s ON s.id = cc.value LIMIT ' . self::MAX_BOOKS;
+			} else {
+				$sql = 'SELECT book, value FROM ' . $table . ' LIMIT ' . self::MAX_BOOKS;
+			}
+			$rows = $db->query($sql);
+			if (!$rows instanceof \SQLite3Result) {
+				continue;
+			}
+			while ($row = $rows->fetchArray(SQLITE3_ASSOC)) {
+				$bookId = (int)$row['book'];
+				$value = $row['value'] ?? null;
+				if (is_string($value) && trim($value) !== '') {
+					$values[$bookId][$column['label']] = trim($value);
+				}
+			}
+			$rows->finalize();
+		}
+		return ['columns' => $columns, 'values' => $values];
+	}
+
 	/** @return list<string> */
 	private function split(string $value): array
 	{

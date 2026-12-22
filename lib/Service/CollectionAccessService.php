@@ -68,10 +68,69 @@ class CollectionAccessService
 	}
 
 	/**
+	 * Readable collections right now (owner or live grant), respecting the
+	 * global sharing toggle. One place for the sync delta and any other
+	 * consumer that needs the id/updated_at set without item resolution.
+	 *
+	 * @return array<int,array{id:int,name:string,owner:string,visibility:string,updatedAt:int,role:string}>
+	 */
+	public function readableCollections(string $userId): array
+	{
+		if ($userId === '' || $this->userManager->get($userId) === null) {
+			return [];
+		}
+		$groups = $this->userGroupIds($userId);
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('c.id', 'c.name', 'c.owner_user_id', 'c.visibility', 'c.updated_at')
+			->from(Schema::COLLECTIONS, 'c')
+			->leftJoin('c', Schema::COLLECTION_GRANTS, 'g', $qb->expr()->eq('g.collection_id', 'c.id'));
+		$orX = $qb->expr()->orX(
+			$qb->expr()->eq('c.owner_user_id', $qb->createNamedParameter($userId)),
+			$qb->expr()->andX(
+				$qb->expr()->eq('g.principal_type', $qb->createNamedParameter(CollectionRoleCatalog::PRINCIPAL_USER)),
+				$qb->expr()->eq('g.principal_id', $qb->createNamedParameter($userId)),
+			),
+			$qb->expr()->eq('g.principal_type', $qb->createNamedParameter(CollectionRoleCatalog::PRINCIPAL_CIRCLE)),
+		);
+		if ($groups !== []) {
+			$orX->add($qb->expr()->andX(
+				$qb->expr()->eq('g.principal_type', $qb->createNamedParameter(CollectionRoleCatalog::PRINCIPAL_GROUP)),
+				$qb->expr()->in('g.principal_id', $qb->createNamedParameter($groups, IQueryBuilder::PARAM_STR_ARRAY)),
+			));
+		}
+		$qb->where($orX)->orderBy('c.updated_at', 'ASC')->addOrderBy('c.id', 'ASC');
+		$result = $qb->executeQuery();
+		$rows = $result->fetchAll();
+		$result->closeCursor();
+		$out = [];
+		foreach ($rows as $row) {
+			$id = (int)$row['id'];
+			if (isset($out[$id])) {
+				continue;
+			}
+			$role = $this->effectiveRole($userId, $row);
+			if ($role === 'none') {
+				continue;
+			}
+			if ($role !== CollectionRoleCatalog::OWNER && !$this->sharingEnabled()) {
+				continue;
+			}
+			$out[$id] = [
+				'id' => $id,
+				'name' => (string)$row['name'],
+				'owner' => (string)$row['owner_user_id'],
+				'visibility' => (string)$row['visibility'],
+				'updatedAt' => (int)$row['updated_at'],
+				'role' => $role,
+			];
+		}
+		return $out;
+	}
+
+	/**
 	 * Resolve the caller's effective role for one collection row.
 	 */
-	public function effectiveRole(string $userId, array $collection): string
-	{
+	public function effectiveRole(string $userId, array $collection): string	{
 		if ($userId === '') {
 			return 'none';
 		}

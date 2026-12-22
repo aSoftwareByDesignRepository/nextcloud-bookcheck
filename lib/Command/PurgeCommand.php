@@ -37,6 +37,7 @@ class PurgeCommand extends Command
 			->addOption('force', null, InputOption::VALUE_NONE, 'Actually delete rows (otherwise a dry run)')
 			->addOption('conversion-days', null, InputOption::VALUE_REQUIRED, 'Retention for finished conversion jobs', '30')
 			->addOption('import-days', null, InputOption::VALUE_REQUIRED, 'Retention for import reports', '90')
+			->addOption('idempotency-days', null, InputOption::VALUE_REQUIRED, 'Retention for replayable request keys', '7')
 			->addOption('audit-days', null, InputOption::VALUE_REQUIRED, 'Retention for audit log rows', '180');
 	}
 
@@ -46,6 +47,7 @@ class PurgeCommand extends Command
 		$windows = [
 			'conversion' => max(1, (int)$input->getOption('conversion-days')),
 			'import' => max(1, (int)$input->getOption('import-days')),
+			'idempotency' => max(1, (int)$input->getOption('idempotency-days')),
 			'audit' => max(1, (int)$input->getOption('audit-days')),
 		];
 		$now = time();
@@ -55,6 +57,7 @@ class PurgeCommand extends Command
 			['status', ['failed', 'cancelled', 'expired'], 'in'],
 		]);
 		$counts['import_runs'] = $this->countOlderThan(Schema::IMPORT_RUNS, 'created_at', $now - $windows['import'] * 86400);
+		$counts['idempotency'] = $this->countOlderThan(Schema::IDEMPOTENCY, 'created_at', $now - $windows['idempotency'] * 86400);
 		$counts['audit_rows'] = $this->countOlderThan(Schema::AUDIT, 'created_at', $now - $windows['audit'] * 86400);
 
 		foreach ($counts as $table => $count) {
@@ -71,6 +74,7 @@ class PurgeCommand extends Command
 			['status', ['failed', 'cancelled', 'expired'], 'in'],
 		]);
 		$deleted['import_runs'] = $this->deleteOlderThan(Schema::IMPORT_RUNS, 'created_at', $now - $windows['import'] * 86400);
+		$deleted['idempotency'] = $this->deleteOlderThan(Schema::IDEMPOTENCY, 'created_at', $now - $windows['idempotency'] * 86400);
 		$deleted['audit_rows'] = $this->deleteOlderThan(Schema::AUDIT, 'created_at', $now - $windows['audit'] * 86400);
 		foreach ($deleted as $table => $count) {
 			$output->writeln(sprintf('  %s: deleted %d', $table, $count));

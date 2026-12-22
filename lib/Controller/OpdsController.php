@@ -15,6 +15,7 @@ use OCA\BookCheck\Service\LibraryService;
 use OCA\BookCheck\Service\MetadataExtractionService;
 use OCA\BookCheck\Service\OpdsService;
 use OCA\BookCheck\Service\SettingsService;
+use OCA\BookCheck\Service\SmartScopeService;
 use OCA\BookCheck\Service\StreamResponseFactory;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -54,6 +55,8 @@ class OpdsController extends Controller
 		private OpdsService $opds,
 		private CollectionService $collections,
 		private \OCA\BookCheck\Service\BookFileService $bookFiles,
+		private SmartScopeService $scopes,
+		private \OCP\IConfig $config,
 		private IDBConnection $db,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -75,7 +78,9 @@ class OpdsController extends Controller
 			$this->opds->navigationEntry('urn:bookcheck:opds:random', 'Random Books', $base . '/random'),
 			$this->opds->navigationEntry('urn:bookcheck:opds:libraries', 'Libraries', $base . '/libraries'),
 			$this->opds->navigationEntry('urn:bookcheck:opds:collections', 'Collections', $base . '/collections'),
+			$this->opds->navigationEntry('urn:bookcheck:opds:scopes', 'Smart Scopes', $base . '/scopes'),
 			$this->opds->navigationEntry('urn:bookcheck:opds:authors', 'Authors', $base . '/authors'),
+			$this->opds->navigationEntry('urn:bookcheck:opds:series', 'Series', $base . '/series'),
 		];
 		$xml = $this->opds->feed('urn:bookcheck:opds:root', 'BookCheck catalog', $base . '/', $entries, [
 			['rel' => 'search', 'href' => $base . '/search.xml', 'type' => 'application/opensearchdescription+xml', 'title' => 'Search BookCheck'],
@@ -290,6 +295,89 @@ class OpdsController extends Controller
 	#[PublicPage]
 	#[NoCSRFRequired]
 	#[Throttle(bucket: 'opds', userLimit: 120, ipLimit: 240)]
+	public function series(): Response
+	{
+		$uid = $this->authorize();
+		if ($uid === null) {
+			return $this->opdsDenied();
+		}
+		$base = $this->opds->opdsBase();
+		$entries = [];
+		foreach ($this->books->facets($uid)['series'] as $row) {
+			$series = (string)($row['value'] ?? '');
+			if ($series === '') {
+				continue;
+			}
+			$entries[] = $this->opds->navigationEntry(
+				'urn:bookcheck:opds:series:' . rawurlencode($series),
+				$series,
+				$base . '/all?series=' . rawurlencode($series),
+			);
+		}
+		return $this->xml($this->opds->feed('urn:bookcheck:opds:series', 'Series', $base . '/series', $entries, [], true), true);
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	#[Throttle(bucket: 'opds', userLimit: 120, ipLimit: 240)]
+	public function scopes(): Response
+	{
+		$uid = $this->authorize();
+		if ($uid === null) {
+			return $this->opdsDenied();
+		}
+		$base = $this->opds->opdsBase();
+		$entries = [];
+		foreach ($this->scopes->listScopes($uid) as $scope) {
+			$entries[] = $this->opds->navigationEntry(
+				'urn:bookcheck:opds:scope:' . (int)$scope['id'],
+				(string)$scope['name'],
+				$base . '/scopes/' . (int)$scope['id'],
+			);
+		}
+		return $this->xml($this->opds->feed('urn:bookcheck:opds:scopes', 'Smart Scopes', $base . '/scopes', $entries, [], true), true);
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	#[Throttle(bucket: 'opds', userLimit: 120, ipLimit: 240)]
+	public function scope(string $scopeId): Response
+	{
+		$uid = $this->authorize();
+		if ($uid === null || !ctype_digit($scopeId)) {
+			return $this->opdsDenied();
+		}
+		$base = $this->opds->opdsBase();
+		try {
+			$scope = $this->scopes->getScope($uid, (int)$scopeId);
+			$page = $this->page();
+			$result = $this->scopes->results($uid, (int)$scopeId, self::PAGE_SIZE, ($page - 1) * self::PAGE_SIZE);
+		} catch (NotFoundException) {
+			return $this->opdsDenied();
+		}
+		$formats = $this->bookFiles->formatsForBooks($uid, array_column($result['books'], 'id'));
+		$entries = array_map(fn(array $b): array => $this->entryFor([
+			'id' => (int)$b['id'],
+			'title' => (string)$b['title'],
+			'authors' => $b['authors'] ?? [],
+			'format' => (string)($b['format'] ?? ''),
+			'updatedAt' => time(),
+		], $base, $formats[(int)$b['id']] ?? []), $result['books']);
+		$self = $base . '/scopes/' . (int)$scopeId . '?page=' . $page;
+		$links = [];
+		$lastPage = max(1, (int)ceil($result['total'] / self::PAGE_SIZE));
+		if ($page < $lastPage) {
+			$links[] = ['rel' => 'next', 'href' => $base . '/scopes/' . (int)$scopeId . '?page=' . ($page + 1), 'type' => $this->opds->feedType(false)];
+		}
+		if ($page > 1) {
+			$links[] = ['rel' => 'previous', 'href' => $base . '/scopes/' . (int)$scopeId . '?page=' . ($page - 1), 'type' => $this->opds->feedType(false)];
+		}
+		return $this->xml($this->opds->feed('urn:bookcheck:opds:scope:' . (int)$scopeId, (string)$scope['name'], $self, $entries, $links), false);
+	}
+
+	#[PublicPage]
+	#[NoCSRFRequired]
+	#[Throttle(bucket: 'opds', userLimit: 120, ipLimit: 240)]
 	public function download(string $bookId): Response
 	{
 		$uid = $this->authorize();
@@ -432,26 +520,56 @@ class OpdsController extends Controller
 	private function bookList(string $uid, ?int $libraryId, string $query, int $page, string $title = 'All Books'): Response
 	{
 		$offset = ($page - 1) * self::PAGE_SIZE;
-		$books = $this->books->listBooks($uid, $libraryId, $query, self::PAGE_SIZE, $offset);
-		$total = $this->books->countBooks($uid, $libraryId, $query);
+		$facets = [];
+		foreach (['author', 'series', 'status', 'format'] as $key) {
+			$value = $this->request->getParam($key);
+			if (is_string($value) && $value !== '') {
+				$facets[$key] = $value;
+			}
+		}
+		$sort = $this->sort();
+		$books = $this->books->listBooks($uid, $libraryId, $query, self::PAGE_SIZE, $offset, false, false, $facets, $sort);
+		$total = $this->books->countBooks($uid, $libraryId, $query, false, false, $facets);
 		$base = $this->opds->opdsBase();
-		$selfUrl = $base . ($libraryId !== null ? '/libraries/' . $libraryId : ($query !== '' ? '/search?q=' . rawurlencode($query) : '/all')) . '?page=' . $page;
+		$filterQuery = http_build_query(array_merge($facets, ['sort' => $sort]));
+		$selfPath = $libraryId !== null ? '/libraries/' . $libraryId : ($query !== '' ? '/search' : '/all');
+		if ($query !== '') {
+			$filterQuery = http_build_query(array_merge($facets, ['q' => $query, 'sort' => $sort]));
+		}
+		$selfUrl = $base . $selfPath . '?' . $filterQuery . '&page=' . $page;
 		$formats = $this->bookFiles->formatsForBooks($uid, array_column($books, 'id'));
 		$entries = array_map(fn(array $b): array => $this->entryFor($b, $base, $formats[(int)$b['id']] ?? []), $books);
 
 		$links = [];
+		$pageUrl = static fn(int $target): string => $base . $selfPath . '?' . $filterQuery . '&page=' . $target;
 		$lastPage = max(1, (int)ceil($total / self::PAGE_SIZE));
 		if ($page < $lastPage) {
-			$links[] = ['rel' => 'next', 'href' => preg_replace('/page=\d+/', 'page=' . ($page + 1), $selfUrl) ?: $selfUrl, 'type' => $this->opds->feedType(false)];
+			$links[] = ['rel' => 'next', 'href' => $pageUrl($page + 1), 'type' => $this->opds->feedType(false)];
 		}
 		if ($page > 1) {
-			$links[] = ['rel' => 'previous', 'href' => preg_replace('/page=\d+/', 'page=' . ($page - 1), $selfUrl) ?: $selfUrl, 'type' => $this->opds->feedType(false)];
+			$links[] = ['rel' => 'previous', 'href' => $pageUrl($page - 1), 'type' => $this->opds->feedType(false)];
 		}
-		$links[] = ['rel' => 'first', 'href' => preg_replace('/page=\d+/', 'page=1', $selfUrl) ?: $selfUrl, 'type' => $this->opds->feedType(false)];
-		$links[] = ['rel' => 'last', 'href' => preg_replace('/page=\d+/', 'page=' . $lastPage, $selfUrl) ?: $selfUrl, 'type' => $this->opds->feedType(false)];
+		$links[] = ['rel' => 'first', 'href' => $pageUrl(1), 'type' => $this->opds->feedType(false)];
+		$links[] = ['rel' => 'last', 'href' => $pageUrl($lastPage), 'type' => $this->opds->feedType(false)];
 
 		$xml = $this->opds->feed('urn:bookcheck:opds:list:' . md5($selfUrl), $title, $selfUrl, $entries, $links);
 		return $this->xml($xml, false);
+	}
+
+	/**
+	 * Per-user OPDS sort, defaulting to Recently Added. Query override is
+	 * allow-listed by BookService; the stored preference is user-scoped.
+	 */
+	private function sort(): string
+	{
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		$allowed = ['recent', 'title', 'title_desc', 'author', 'author_desc', 'series', 'series_desc'];
+		$requested = $this->request->getParam('sort');
+		if (is_string($requested) && in_array($requested, $allowed, true)) {
+			return $requested;
+		}
+		$stored = $uid !== '' ? (string)$this->config->getUserValue($uid, Application::APP_ID, 'opds_sort', 'recent') : 'recent';
+		return in_array($stored, $allowed, true) ? $stored : 'recent';
 	}
 
 	/**

@@ -15,13 +15,17 @@
  */
 const { test, expect } = require('@playwright/test');
 
+// Resolve the seeded book at runtime: book ids are instance-global, so a
+// hardcoded id silently points at another user's book on a shared instance.
+const BOOK_ID = process.env.NC_E2E_BOOK_ID || '9';
+
 const ROUTES = [
 	['library', '/apps/bookcheck/library'],
 	['collections', '/apps/bookcheck/collections'],
 	['highlights', '/apps/bookcheck/highlights'],
 	['statistics', '/apps/bookcheck/statistics'],
-	['book detail', '/apps/bookcheck/book/9'],
-	['reader', '/apps/bookcheck/read/9'],
+	['book detail', `/apps/bookcheck/book/${BOOK_ID}`],
+	['reader', `/apps/bookcheck/read/${BOOK_ID}`],
 	['settings', '/apps/bookcheck/settings/reading'],
 	['settings privacy', '/apps/bookcheck/settings/privacy'],
 	['smart scopes', '/apps/bookcheck/scopes'],
@@ -175,5 +179,19 @@ test.describe('ATLAS production audit', () => {
 			form: { fontSize: '22' },
 		});
 		expect(withToken.status()).toBe(200);
+	});
+
+	test('statistics surface makes no outbound network requests', async ({ page }) => {
+		// FM-10 / AC-10-6 / NN-06: statistics are computed locally, no telemetry.
+		const external = [];
+		page.on('request', (request) => {
+			const url = new URL(request.url());
+			if (!['localhost', '127.0.0.1'].includes(url.hostname)) {
+				external.push(request.url());
+			}
+		});
+		await openRoute(page, '/apps/bookcheck/statistics');
+		await page.waitForLoadState('networkidle');
+		expect(external).toEqual([]);
 	});
 });

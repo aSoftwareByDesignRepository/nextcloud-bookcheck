@@ -7,10 +7,12 @@ namespace OCA\BookCheck\Controller;
 use OCA\BookCheck\Middleware\Attribute\Throttle;
 use OCA\BookCheck\AppInfo\Application;
 use OCA\BookCheck\Exception\ConflictException;
+use OCA\BookCheck\Exception\ForbiddenException;
 use OCA\BookCheck\Exception\NotFoundException;
 use OCA\BookCheck\Exception\ValidationException;
 use OCA\BookCheck\Service\AccessControlService;
 use OCA\BookCheck\Service\AnnotationService;
+use OCA\BookCheck\Service\AppRoleCatalog;
 use OCA\BookCheck\Service\AuditService;
 use OCA\BookCheck\Service\BookService;
 use OCA\BookCheck\Service\ConversionService;
@@ -72,7 +74,7 @@ class ApiController extends Controller {
 		$uid = (string)($this->userId ?? '');
 		return new DataResponse([
 			'ok' => true,
-			'user' => ['id' => $uid, 'isAppAdmin' => $this->isAdmin()],
+			'user' => ['id' => $uid, 'role' => $this->access->effectiveRole($uid), 'isAppAdmin' => $this->isAdmin()],
 			'server' => ['appVersion' => $this->appVersion()],
 			'capabilities' => $this->capabilities(),
 		]);
@@ -313,8 +315,65 @@ class ApiController extends Controller {
 			$client = ScalarValue::string($this->request->getParam('client', 'web'));
 			$baseVersion = $this->optionalIntParam('baseVersion');
 			$manual = $this->request->getParam('manual') === '1' || $this->request->getParam('manual') === true;
-			$progress = $this->progress->saveProgress($this->uid(), $bookId, $locator, $percent, $status, $client, $baseVersion, $manual);
+			$idempotencyKey = $this->request->getParam('idempotencyKey');
+			$idempotencyKey = is_string($idempotencyKey) && $idempotencyKey !== '' ? $idempotencyKey : null;
+			$progress = $this->progress->saveProgress($this->uid(), $bookId, $locator, $percent, $status, $client, $baseVersion, $manual, $idempotencyKey);
 			return ['progress' => $progress];
+		});
+	}
+
+	/**
+	 * FM-07 sync delta. At-least-once: rows may repeat across pages, never skip.
+	 */
+	#[NoAdminRequired]
+	#[Throttle(bucket: 'sync-read', userLimit: 120, userPeriod: 60, ipLimit: 240, ipPeriod: 60)]
+	public function sync(): DataResponse {
+		return $this->wrap(function () {
+			$cursor = $this->request->getParam('cursor');
+			$limitRaw = $this->request->getParam('limit');
+			$limit = is_numeric($limitRaw) ? (int)$limitRaw : 500;
+			return $this->progress->syncDelta($this->uid(), is_string($cursor) ? $cursor : null, $limit);
+		});
+	}
+
+	/**
+	 * FM-07 own-progress export (JSON, round-trips through the import route).
+	 */
+	#[NoAdminRequired]
+	#[Throttle(bucket: 'data-export', userLimit: 10, userPeriod: 60, ipLimit: 20, ipPeriod: 60)]
+	public function exportProgress(): Http\Response {
+		try {
+			$payload = $this->progress->exportProgress($this->uid());
+			return new DataDownloadResponse(
+				(string)json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT),
+				'bookcheck-progress-' . date('Ymd-His') . '.json',
+				'application/json',
+			);
+		} catch (NotFoundException) {
+			return $this->notFound();
+		}
+	}
+
+	/**
+	 * FM-07 progress import. Accepts a JSON body or `payload` form field from
+	 * a BookCheck export; newer server state is never overwritten.
+	 */
+	#[NoAdminRequired]
+	#[Throttle(bucket: 'data-import', userLimit: 10, userPeriod: 60, ipLimit: 20, ipPeriod: 60)]
+	public function importProgress(): DataResponse {
+		return $this->wrap(function () {
+			$payload = $this->request->getParam('payload');
+			if (is_string($payload) && $payload !== '') {
+				$payload = json_decode($payload, true);
+			}
+			if (!is_array($payload)) {
+				$raw = file_get_contents('php://input');
+				$payload = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+			}
+			if (!is_array($payload)) {
+				throw new ValidationException('Send a BookCheck progress export as JSON.', ['payload' => 'invalid']);
+			}
+			return $this->progress->importProgress($this->uid(), $payload);
 		});
 	}
 
@@ -330,8 +389,7 @@ class ApiController extends Controller {
 
 	#[NoAdminRequired]
 	#[Throttle(bucket: 'annotation-write', userLimit: 60, userPeriod: 60, ipLimit: 120, ipPeriod: 60)]
-	public function createAnnotation(int $bookId): DataResponse {
-		return $this->wrap(function () use ($bookId) {
+	public function createAnnotation(int $bookId): DataResponse {		return $this->wrap(function () use ($bookId) {
 			$kind = ScalarValue::string($this->request->getParam('kind', 'highlight'));
 			$color = $this->request->getParam('color');
 			$color = is_string($color) && $color !== '' ? $color : null;
@@ -342,6 +400,21 @@ class ApiController extends Controller {
 			$source = ScalarValue::string($this->request->getParam('source', 'web'));
 			$ann = $this->annotations->create($this->uid(), $bookId, $kind, $color, $locator, is_string($quote) ? $quote : null, is_string($note) ? $note : null, $source);
 			return ['annotation' => $ann];
+		});
+	}
+
+	/**
+	 * FM-08 / AC-08-2: offline queue batch with per-item idempotency.
+	 */
+	#[NoAdminRequired]
+	#[Throttle(bucket: 'annotation-write', userLimit: 60, userPeriod: 60, ipLimit: 120, ipPeriod: 60)]
+	public function batchAnnotations(int $bookId): DataResponse {
+		return $this->wrap(function () use ($bookId) {
+			$items = $this->request->getParam('items');
+			if (!is_array($items)) {
+				throw new ValidationException('Send a list of annotation changes.', ['items' => 'invalid']);
+			}
+			return $this->annotations->batch($this->uid(), $bookId, $items);
 		});
 	}
 
@@ -378,15 +451,16 @@ class ApiController extends Controller {
 	#[NoAdminRequired]
 	public function getAccessDoor(): DataResponse {
 		$this->assertAdmin();
-		return new DataResponse([
-			'ok' => true,
-			'access' => [
-				'mode' => $this->settings->getAccessMode(),
-				'allowedGroupIds' => $this->settings->getAccessAllowedGroupIds(),
-				'allowedUserIds' => $this->settings->getAccessAllowedUserIds(),
-				'appAdminUserIds' => $this->settings->getAppAdminUserIds(),
-			],
-		]);
+		$access = [
+			'mode' => $this->settings->getAccessMode(),
+			'allowedGroupIds' => $this->settings->getAccessAllowedGroupIds(),
+			'allowedUserIds' => $this->settings->getAccessAllowedUserIds(),
+			'roleCatalog' => AppRoleCatalog::ALL,
+		];
+		foreach (AppRoleCatalog::ASSIGNABLE as $role => $spec) {
+			$access[$spec['apiField']] = $this->settings->{$spec['settingsGetter']}();
+		}
+		return new DataResponse(['ok' => true, 'access' => $access]);
 	}
 
 	#[NoAdminRequired]
@@ -397,19 +471,42 @@ class ApiController extends Controller {
 			$mode = ScalarValue::string($this->request->getParam('mode', $this->settings->getAccessMode()));
 			$groups = $this->stringListParam('allowedGroupIds');
 			$users = $this->stringListParam('allowedUserIds');
-			$admins = $this->stringListParam('appAdminUserIds');
 			$this->validateUsersExist($users);
-			$this->validateUsersExist($admins);
 			$this->validateGroupsExist($groups);
+
+			$before = [];
+			$after = [];
+			foreach (AppRoleCatalog::ASSIGNABLE as $role => $spec) {
+				$before[$role] = $this->settings->{$spec['settingsGetter']}();
+				// Absent key preserves the saved roster; an explicit list replaces it.
+				$after[$role] = $this->request->getParam($spec['apiField']) !== null
+					? $this->stringListParam($spec['apiField'])
+					: $before[$role];
+				$this->validateUsersExist($after[$role]);
+			}
+
 			$this->settings->setAccessMode($mode);
 			$this->settings->setAccessAllowedGroupIds($groups);
 			$this->settings->setAccessAllowedUserIds($users);
-			$this->settings->setAppAdminUserIds($admins);
+			foreach ($after as $role => $ids) {
+				$spec = AppRoleCatalog::ASSIGNABLE[$role];
+				$this->settings->{$spec['settingsSetter']}($ids);
+				$added = array_values(array_diff($ids, $before[$role]));
+				$removed = array_values(array_diff($before[$role], $ids));
+				if ($added !== [] || $removed !== []) {
+					// AC-01-5: actor + timestamp (audit row) + target + change.
+					$this->audit->log($this->userId, 'access.role_changed', 'role', $role, [
+						'added' => $added,
+						'removed' => $removed,
+					]);
+				}
+			}
 			$this->audit->log($this->userId, 'access_door.updated', 'settings', 'access', [
 				'mode' => $this->settings->getAccessMode(),
 				'groups' => count($groups),
 				'users' => count($users),
-				'admins' => count($admins),
+				'managers' => count($after[AppRoleCatalog::LIBRARY_MANAGER] ?? []),
+				'admins' => count($after[AppRoleCatalog::APP_ADMIN] ?? []),
 			]);
 			return $this->getAccessDoor();
 		} catch (ValidationException $e) {
@@ -578,6 +675,14 @@ class ApiController extends Controller {
 			], Http::STATUS_CONFLICT);
 		} catch (NotFoundException $e) {
 			return new DataResponse($this->notFoundPayload(), Http::STATUS_NOT_FOUND);
+		} catch (ForbiddenException $e) {
+			return new DataResponse([
+				'ok' => false,
+				'success' => false,
+				'error' => 'forbidden',
+				'message' => $e->getMessage(),
+				'fields' => (object)$e->getFields(),
+			], Http::STATUS_FORBIDDEN);
 		} catch (\Throwable $e) {
 			return new DataResponse([
 				'ok' => false,
@@ -620,9 +725,13 @@ class ApiController extends Controller {
 	}
 
 	private function assertAdmin(): void {
-		if (!$this->isAdmin()) {
-			throw new NotFoundException(); // uniform 404 (no oracle) for admin-only API
+		if ($this->isAdmin()) {
+			return;
 		}
+		// AC-01-2: a Reader who tries a settings/provider mutation gets an
+		// explicit 403 and no state change. ID-bearing content routes keep the
+		// uniform 404 instead (no existence oracle).
+		throw new ForbiddenException('BookCheck app admin access is required.');
 	}
 
 	private function intParam(string $name): int {

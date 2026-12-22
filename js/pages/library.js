@@ -715,6 +715,31 @@
 		if (el) { el.textContent = msg || ''; }
 	}
 
+	var uploadDocks = [];
+	function reviewKey() {
+		var lib = libraries[0];
+		return 'bkc-upload-review-' + (lib ? lib.id : 'x');
+	}
+	async function loadUploadDocks() {
+		try { uploadDocks = (await B.api('/api/v1/docks')).docks || []; } catch (e) { uploadDocks = []; }
+		var select = document.getElementById('bkc-upload-dock');
+		var review = document.getElementById('bkc-upload-review');
+		var field = document.getElementById('bkc-upload-dock-field');
+		if (!select || !review || !field) return;
+		select.innerHTML = '';
+		uploadDocks.forEach(function (dock) { select.appendChild(B.el('option', { value: String(dock.id), text: dock.name })); });
+		review.disabled = uploadDocks.length === 0;
+		var remembered = false;
+		try { remembered = localStorage.getItem(reviewKey()) === '1'; } catch (e) { remembered = false; }
+		review.checked = uploadDocks.length > 0 && remembered;
+		field.hidden = !review.checked;
+	}
+	document.getElementById('bkc-upload-review')?.addEventListener('change', function (ev) {
+		var field = document.getElementById('bkc-upload-dock-field');
+		if (field) field.hidden = !ev.target.checked;
+		try { localStorage.setItem(reviewKey(), ev.target.checked ? '1' : '0'); } catch (e) { /* private mode */ }
+	});
+
 	function uploadRow(kind, text) {
 		var host = document.getElementById('bkc-upload-results');
 		if (!host) return;
@@ -729,6 +754,9 @@
 		if (!files.length) return;
 		if (!libraries.length) { setUploadStatus(t('Add a library folder first.')); return; }
 		var destination = libraries[0];
+		var review = document.getElementById('bkc-upload-review');
+		var dockSelect = document.getElementById('bkc-upload-dock');
+		var useDock = !!(review && review.checked && dockSelect && dockSelect.value);
 		var host = document.getElementById('bkc-upload-results');
 		if (host) host.innerHTML = '';
 		var ok = 0; var failed = 0; var stopped = false;
@@ -737,7 +765,11 @@
 			setUploadStatus(t('Uploading') + ' ' + (i + 1) + ' / ' + files.length + ' · ' + file.name);
 			var fd = new FormData();
 			fd.append('file', file, file.name);
-			fd.append('destinationFileId', String(destination.rootFileId));
+			if (useDock) {
+				fd.append('dockId', dockSelect.value);
+			} else {
+				fd.append('destinationFileId', String(destination.rootFileId));
+			}
 			var relative = file.webkitRelativePath || '';
 			var dir = relative.indexOf('/') !== -1 ? relative.slice(0, relative.lastIndexOf('/')) : '';
 			if (dir) fd.append('relativePath', dir);
@@ -755,7 +787,9 @@
 			? t('Upload limit reached. Uploaded so far:') + ' ' + ok + '. ' + t('Try the rest in a minute.')
 			: t('Upload finished:') + ' ' + ok + ' ' + t('uploaded,') + ' ' + failed + ' ' + t('failed.'))
 			+ ' ' + t('Destination:') + ' ' + (destination.name || t('Library')));
-		if (ok) {
+		if (useDock) {
+			if (ok) { setUploadStatus(t('Uploaded to the dock for review.')); }
+		} else if (ok) {
 			setUploadStatus(t('Indexing uploaded books…'));
 			try { await B.api('/api/v1/libraries/' + destination.id + '/scan', { method: 'POST' }); } catch (e) { /* the library can be scanned later */ }
 			await loadBooks(true);
@@ -777,7 +811,104 @@
 	document.getElementById('bkc-upload-input')?.addEventListener('change', function (ev) { uploadFiles(ev.target.files); });
 	document.getElementById('bkc-upload-folder-input')?.addEventListener('change', function (ev) { uploadFiles(ev.target.files); });
 
-	loadLibraries().then(function () { return Promise.all([loadBooks(true), loadFacets(), loadScopes()]); }).catch(function (e) {
+	/* ---------------- Calibre library import ---------------- */
+
+	var calibre = { folder: null, runId: 0 };
+	function calibreStatus(msg) { B.setText('bkc-calibre-status', msg || ''); }
+	function calibreReport(lines) {
+		var host = document.getElementById('bkc-calibre-report');
+		if (!host) return;
+		host.innerHTML = '';
+		(lines || []).forEach(function (line) {
+			host.appendChild(B.el('div', { className: 'bkc-item-row' }, [B.el('span', { text: line })]));
+		});
+	}
+	function calibrePayload() {
+		return {
+			sourceFolderId: calibre.folder ? calibre.folder.fileId : 0,
+			libraryId: parseInt(document.getElementById('bkc-calibre-library').value, 10) || 0
+		};
+	}
+	document.getElementById('bkc-calibre-open')?.addEventListener('click', function () {
+		var select = document.getElementById('bkc-calibre-library');
+		select.innerHTML = '';
+		libraries.forEach(function (lib) { select.appendChild(B.el('option', { value: String(lib.id), text: lib.name })); });
+		document.getElementById('bkc-calibre-dialog').showModal();
+	});
+	document.getElementById('bkc-calibre-pick')?.addEventListener('click', async function () {
+		if (!window.CheckFilesPicker) { calibreStatus(t('The folder picker is not available. Reload the page and try again.')); return; }
+		try {
+			var picked = await window.CheckFilesPicker.pickFile({ appId: 'bookcheck', title: t('Choose a folder'), mimeTypes: ['httpd/unix-directory'] });
+			if (!picked) return;
+			calibre.folder = picked;
+			document.getElementById('bkc-calibre-folder').textContent = picked.path || picked.name || ('#' + picked.fileId);
+		} catch (e) { calibreStatus(t('Could not open the folder picker. Try again.')); }
+	});
+	document.getElementById('bkc-calibre-preview')?.addEventListener('click', async function () {
+		if (!calibre.folder) { calibreStatus(t('Choose a folder first.')); return; }
+		calibreStatus(t('Reading the Calibre library…'));
+		try {
+			var data = await B.api('/api/v1/calibre/preview', { method: 'POST', body: calibrePayload() });
+			var c = data.counts || {};
+			var lines = [t('Books found:') + ' ' + (c.total || 0) + ' · ' + t('Ready:') + ' ' + (c.ready || 0) + ' · ' + t('Skipped:') + ' ' + (c.skipped || 0)];
+			Object.keys(data.reasons || {}).forEach(function (r) { lines.push(t('Skipped') + ': ' + r + ' (' + data.reasons[r] + ')'); });
+			if (data.sqlite && !data.sqlite.used) {
+				lines.push(t('metadata.db was not used') + ': ' + (data.sqlite.reason || '') + ' · ' + t('reading metadata.opf instead'));
+			}
+			if (data.customColumns && (data.customColumns.skipped || []).length) {
+				lines.push(t('Custom columns left unchanged:') + ' ' + data.customColumns.skipped.join(', '));
+			}
+			lines.push(t('Source checksum') + ': ' + (data.checksumStable ? t('unchanged') : t('CHANGED')));
+			calibreReport(lines);
+			document.getElementById('bkc-calibre-start').disabled = (c.ready || 0) === 0;
+			calibreStatus(t('Preview ready.'));
+		} catch (e) { calibreStatus(e.message || t('The preview failed.')); }
+	});
+	async function calibreApplyLoop() {
+		for (;;) {
+			var data = await B.api('/api/v1/calibre/runs/' + calibre.runId + '/apply', { method: 'POST' });
+			var run = data.run || {};
+			calibreStatus(t('Importing…') + ' ' + (run.cursor || 0));
+			if (!run.hasMore) {
+				var c = run.counts || {};
+				calibreReport([
+					t('Imported:') + ' ' + (c.imported || 0) + ' · ' + t('Updated:') + ' ' + (c.updated || 0) + ' · ' + t('Skipped:') + ' ' + (c.skipped || 0) + ' · ' + t('Errors:') + ' ' + (c.errors || 0),
+					t('Source checksum') + ': ' + ((run.config && run.config.checksumStable) ? t('unchanged') : t('CHANGED'))
+				]);
+				calibreStatus(t('Import finished.'));
+				document.getElementById('bkc-calibre-continue').hidden = true;
+				document.getElementById('bkc-calibre-cancel').hidden = true;
+				document.getElementById('bkc-calibre-start').disabled = false;
+				return;
+			}
+			document.getElementById('bkc-calibre-continue').hidden = false;
+			document.getElementById('bkc-calibre-cancel').hidden = false;
+			return;
+		}
+	}
+	document.getElementById('bkc-calibre-start')?.addEventListener('click', async function () {
+		calibreStatus(t('Starting…'));
+		try {
+			var data = await B.api('/api/v1/calibre/runs', { method: 'POST', body: calibrePayload() });
+			calibre.runId = data.run.id;
+			document.getElementById('bkc-calibre-start').disabled = true;
+			await calibreApplyLoop();
+		} catch (e) { calibreStatus(e.message || t('The import failed.')); }
+	});
+	document.getElementById('bkc-calibre-continue')?.addEventListener('click', function () {
+		calibreApplyLoop().catch(function (e) { calibreStatus(e.message || t('The import failed.')); });
+	});
+	document.getElementById('bkc-calibre-cancel')?.addEventListener('click', async function () {
+		if (!calibre.runId) return;
+		try {
+			await B.api('/api/v1/calibre/runs/' + calibre.runId + '/cancel', { method: 'POST' });
+			calibreStatus(t('Import cancelled.'));
+		} catch (e) { calibreStatus(e.message || t('Could not cancel.')); }
+		document.getElementById('bkc-calibre-continue').hidden = true;
+		document.getElementById('bkc-calibre-cancel').hidden = true;
+	});
+
+	loadLibraries().then(function () { loadUploadDocks(); return Promise.all([loadBooks(true), loadFacets(), loadScopes()]); }).catch(function (e) {
 		B.show('bkc-books-loading', false);
 		B.setText('bkc-books-error-message', e.message);
 		B.show('bkc-books-error', true);

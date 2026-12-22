@@ -10,11 +10,19 @@
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-upload-files"><?php p($l->t('Upload books')); ?></button>
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-upload-folder"><?php p($l->t('Upload folder')); ?></button>
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-scan-library"><?php p($l->t('Scan all')); ?></button>
+			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-calibre-open"><?php p($l->t('Import Calibre library')); ?></button>
 			<input id="bkc-upload-input" type="file" multiple hidden accept=".epub,.kepub,.mobi,.azw,.azw3,.fb2,.pdf,.djvu,.cbz,.cbr,.cb7,.txt,.rtf">
 			<input id="bkc-upload-folder-input" type="file" webkitdirectory directory multiple hidden>
 		</div>
 	</div>
 	<div class="bkc-card__body">
+		<div class="bkc-row bkc-row--wrap">
+			<label class="bkc-switch-field"><input id="bkc-upload-review" type="checkbox"><span><?php p($l->t('Review in dock first')); ?></span></label>
+			<label class="bkc-field-inline" id="bkc-upload-dock-field" hidden>
+				<span class="bkc-field-label"><?php p($l->t('Dock')); ?></span>
+				<select id="bkc-upload-dock" class="bkc-input bkc-input-small"></select>
+			</label>
+		</div>
 		<div id="bkc-upload-status" class="bkc-status" role="status" aria-live="polite" tabindex="-1"></div>
 		<div id="bkc-upload-results" class="bkc-list"></div>
 	</div>
@@ -337,6 +345,36 @@
 		<div class="bkc-dialog__actions">
 			<button type="button" class="bkc-btn bkc-btn--secondary" data-bkc-close><?php p($l->t('Cancel')); ?></button>
 			<button type="submit" class="bkc-btn bkc-btn--danger" id="bkc-merge-submit"><?php p($l->t('Merge records')); ?></button>
+		</div>
+	</form>
+</dialog>
+
+<dialog id="bkc-calibre-dialog" class="bkc-dialog" aria-labelledby="bkc-calibre-title">
+	<form method="dialog" class="bkc-dialog__form" id="bkc-calibre-form">
+		<div class="bkc-dialog__head">
+			<h2 class="bkc-dialog__title" id="bkc-calibre-title"><?php p($l->t('Import a Calibre library')); ?></h2>
+			<button type="button" class="bkc-dialog__close" data-bkc-close aria-label="<?php p($l->t('Close')); ?>">&times;</button>
+		</div>
+		<div class="bkc-dialog__body">
+			<p class="bkc-muted"><?php p($l->t('BookCheck only reads the Calibre folder and copies books into your library. Nothing in the Calibre library is changed, moved or deleted.')); ?></p>
+			<div class="bkc-field">
+				<span class="bkc-field-label"><?php p($l->t('Calibre library folder')); ?></span>
+				<div class="bkc-row">
+					<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-calibre-pick"><?php p($l->t('Choose folder')); ?></button>
+					<span id="bkc-calibre-folder" class="bkc-muted"><?php p($l->t('No folder chosen')); ?></span>
+				</div>
+			</div>
+			<label class="bkc-field"><span class="bkc-field-label"><?php p($l->t('Import into library')); ?></span>
+				<select id="bkc-calibre-library" class="bkc-input"></select>
+			</label>
+			<div class="bkc-row">
+				<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-calibre-preview"><?php p($l->t('Preview')); ?></button>
+				<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-calibre-start" disabled><?php p($l->t('Start import')); ?></button>
+				<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-calibre-continue" hidden><?php p($l->t('Continue import')); ?></button>
+				<button type="button" class="bkc-btn bkc-btn--danger" id="bkc-calibre-cancel" hidden><?php p($l->t('Cancel import')); ?></button>
+			</div>
+			<div id="bkc-calibre-status" class="bkc-status" role="status" aria-live="polite"></div>
+			<div id="bkc-calibre-report" class="bkc-list"></div>
 		</div>
 	</form>
 </dialog>

@@ -7,6 +7,8 @@ namespace OCA\BookCheck\AppInfo;
 use OCA\BookCheck\Collaboration\Reference\BookReferenceProvider;
 use OCA\BookCheck\Capabilities;
 use OCA\BookCheck\Dashboard\BookContinueWidget;
+use OCA\BookCheck\Flow\FlowEntityRegistrationListener;
+use OCA\BookCheck\Flow\FlowEvents;
 use OCA\BookCheck\Search\BookSearchProvider;
 use OCA\BookCheck\Notification\BookNotifier;
 use OCA\BookCheck\Middleware\AccessDoorMiddleware;
@@ -21,6 +23,7 @@ use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\User\Events\UserDeletedEvent;
+use OCP\WorkflowEngine\Events\RegisterEntitiesEvent;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'bookcheck';
@@ -42,6 +45,7 @@ class Application extends App implements IBootstrap {
 		$context->registerReferenceProvider(BookReferenceProvider::class);
 		$context->registerCapability(Capabilities::class);
 		$context->registerNotifierService(BookNotifier::class);
+		$context->registerEventListener(RegisterEntitiesEvent::class, FlowEntityRegistrationListener::class);
 
 		// Repair-step DI (explicit registration for occ upgrade safety).
 		$context->registerService(EnsureSchema::class, function ($c): EnsureSchema {

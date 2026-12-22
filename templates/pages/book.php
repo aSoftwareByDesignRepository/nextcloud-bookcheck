@@ -35,6 +35,7 @@
 				</div>
 				<div class="bkc-row">
 					<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-book-add-collection"><?php p($l->t('Add to collection')); ?></button>
+					<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-book-send-email"><?php p($l->t('Send by email')); ?></button>
 					<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-book-change-cover"><?php p($l->t('Change cover')); ?></button>
 					<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-book-remove-cover" hidden><?php p($l->t('Remove custom cover')); ?></button>
 					<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-book-edit"><?php p($l->t('Edit details')); ?></button>
@@ -195,6 +196,30 @@
 		<div class="bkc-dialog__actions">
 			<button type="button" class="bkc-btn bkc-btn--secondary" data-bkc-close><?php p($l->t('Keep book')); ?></button>
 			<button type="button" class="bkc-btn bkc-btn--danger" id="bkc-book-remove-confirm"><?php p($l->t('Remove')); ?></button>
+		</div>
+	</form>
+</dialog>
+
+<dialog id="bkc-send-email-dialog" class="bkc-dialog" aria-labelledby="bkc-send-email-title">
+	<form method="dialog" class="bkc-dialog__form" id="bkc-send-email-form">
+		<div class="bkc-dialog__head">
+			<h2 class="bkc-dialog__title" id="bkc-send-email-title"><?php p($l->t('Send this book by email')); ?></h2>
+			<button type="button" class="bkc-dialog__close" data-bkc-close aria-label="<?php p($l->t('Close')); ?>">&times;</button>
+		</div>
+		<div class="bkc-dialog__body">
+			<label class="bkc-field"><span class="bkc-field-label"><?php p($l->t('Recipient')); ?></span>
+				<select id="bkc-send-email-recipient" class="bkc-input"></select>
+			</label>
+			<p id="bkc-send-email-hint" class="bkc-muted"></p>
+			<div id="bkc-send-email-empty" class="bkc-empty" hidden>
+				<p><?php p($l->t('No recipient yet. Add one in the email settings.')); ?></p>
+				<a class="bkc-btn bkc-btn--secondary" href="<?php echo htmlspecialchars(\OCP\Server::get(\OCP\IURLGenerator::class)->linkToRoute('bookcheck.page.settings', ['section' => 'email']), ENT_QUOTES, 'UTF-8'); ?>"><?php p($l->t('Open email settings')); ?></a>
+			</div>
+			<div id="bkc-send-email-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</div>
+		<div class="bkc-dialog__actions">
+			<button type="button" class="bkc-btn bkc-btn--secondary" data-bkc-close><?php p($l->t('Cancel')); ?></button>
+			<button type="submit" class="bkc-btn bkc-btn--primary" id="bkc-send-email-submit"><?php p($l->t('Send')); ?></button>
 		</div>
 	</form>
 </dialog>

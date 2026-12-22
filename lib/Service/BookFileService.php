@@ -65,7 +65,10 @@ class BookFileService
 					'fingerprint' => $qb->createNamedParameter($fingerprint),
 					'added_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
 				])->executeStatement();
-			} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+			} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 				// Concurrent scan: row already exists.
 			}
 		} else {
@@ -104,7 +107,10 @@ class BookFileService
 				'fingerprint' => $qb->createNamedParameter($fingerprint),
 				'added_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
 			])->executeStatement();
-		} catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
 			// Concurrent attach: idempotent.
 		}
 	}

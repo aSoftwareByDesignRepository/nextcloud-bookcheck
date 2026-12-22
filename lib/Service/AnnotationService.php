@@ -8,6 +8,7 @@ use OCA\BookCheck\Exception\NotFoundException;
 use OCA\BookCheck\Exception\ValidationException;
 use OCA\BookCheck\Migration\Schema;
 use OCA\BookCheck\Util\AnnotationExporter;
+use OCA\BookCheck\Util\AnnotationSyncItem;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
@@ -64,7 +65,7 @@ class AnnotationService {
 	 * @param array<string,mixed> $locator
 	 * @return array<string,mixed>
 	 */
-	public function create(string $userId, int $bookId, string $kind, ?string $color, array $locator, ?string $quote, ?string $note, string $source = 'web'): array {
+	public function create(string $userId, int $bookId, string $kind, ?string $color, array $locator, ?string $quote, ?string $note, string $source = 'web', ?string $uuid = null): array {
 		$this->books->getBook($userId, $bookId);
 		$kind = $this->normalizeKind($kind);
 		if ($quote !== null) $quote = mb_substr($quote, 0, 10000);
@@ -73,11 +74,13 @@ class AnnotationService {
 		if ($quote === null && $note === null && $kind === 'note') {
 			throw new ValidationException('Add a note or highlight text before saving.', ['note' => 'required']);
 		}
+		$uuid = $uuid !== null && preg_match('/^[A-Za-z0-9._:-]{1,64}$/', $uuid) === 1 ? $uuid : bin2hex(random_bytes(16));
 		$now = time();
 		$qb = $this->db->getQueryBuilder();
 		$qb->insert(Schema::ANNOTATIONS)->values([
 			'user_id' => $qb->createNamedParameter($userId),
 			'book_id' => $qb->createNamedParameter($bookId, IQueryBuilder::PARAM_INT),
+			'uuid' => $qb->createNamedParameter($uuid),
 			'kind' => $qb->createNamedParameter($kind),
 			'color' => $qb->createNamedParameter($color),
 			'locator_json' => $qb->createNamedParameter(json_encode($locator, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
@@ -89,6 +92,132 @@ class AnnotationService {
 		])->executeStatement();
 		$id = (int)$qb->getLastInsertId();
 		return $this->get($userId, $id);
+	}
+
+	/**
+	 * FM-08 / AC-08-2: batch sync with per-item idempotency.
+	 *
+	 * The client uuid is the identity: a retried create/update/delete returns
+	 * a stable outcome instead of a duplicate row. `baseUpdatedAt` is an
+	 * optional CAS token; a stale edit returns the server row as a conflict
+	 * and is never silently merged. A tombstoned item is not resurrected by a
+	 * blind write.
+	 *
+	 * @param list<mixed> $items
+	 * @return array{results:list<array<string,mixed>>}
+	 */
+	public function batch(string $userId, int $bookId, array $items): array {
+		$this->books->getBook($userId, $bookId);
+		$items = array_slice(array_values($items), 0, AnnotationSyncItem::MAX_ITEMS);
+		$results = [];
+		foreach ($items as $item) {
+			if (!is_array($item)) {
+				$results[] = ['uuid' => null, 'status' => 'error', 'error' => 'invalid'];
+				continue;
+			}
+			$uuid = AnnotationSyncItem::uuid($item);
+			if ($uuid === null) {
+				$results[] = ['uuid' => null, 'status' => 'error', 'error' => 'invalid_uuid'];
+				continue;
+			}
+			if (AnnotationSyncItem::op($item) === AnnotationSyncItem::DELETE) {
+				$results[] = $this->batchDelete($userId, $bookId, $uuid);
+				continue;
+			}
+			try {
+				$results[] = $this->batchUpsert($userId, $bookId, $uuid, $item);
+			} catch (ValidationException $e) {
+				$results[] = ['uuid' => $uuid, 'status' => 'error', 'error' => 'invalid', 'fields' => $e->getFields()];
+			}
+		}
+		return ['results' => $results];
+	}
+
+	/** @param array<string,mixed> $item @return array<string,mixed> */
+	private function batchUpsert(string $userId, int $bookId, string $uuid, array $item): array {
+		$existing = $this->findByUuid($userId, $uuid);
+		$base = AnnotationSyncItem::baseUpdatedAt($item);
+		if ($existing !== null) {
+			if ($existing['deleted_at'] !== null) {
+				return ['uuid' => $uuid, 'status' => 'deleted', 'id' => (int)$existing['id']];
+			}
+			if ($base !== null && $base !== (int)$existing['updated_at']) {
+				return ['uuid' => $uuid, 'status' => 'conflict', 'id' => (int)$existing['id'], 'server' => $this->normalize($existing)];
+			}
+			$kind = $this->normalizeKind((string)($item['kind'] ?? $existing['kind']));
+			$quote = isset($item['quote']) && is_string($item['quote']) ? mb_substr($item['quote'], 0, 10000) : $existing['quote'];
+			$note = isset($item['note']) && is_string($item['note']) ? mb_substr($item['note'], 0, 20000) : $existing['note'];
+			$color = isset($item['color']) && is_string($item['color']) ? mb_substr($item['color'], 0, 32) : $existing['color'];
+			$locator = isset($item['locator']) && is_array($item['locator']) ? $item['locator'] : $this->decodeLocator($existing['locator_json'] ?? null);
+			$qb = $this->db->getQueryBuilder();
+			$qb->update(Schema::ANNOTATIONS)
+				->set('kind', $qb->createNamedParameter($kind))
+				->set('quote', $qb->createNamedParameter($quote))
+				->set('note', $qb->createNamedParameter($note))
+				->set('color', $qb->createNamedParameter($color))
+				->set('locator_json', $qb->createNamedParameter(json_encode($locator, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)))
+				->set('updated_at', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('id', $qb->createNamedParameter((int)$existing['id'], IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+				->executeStatement();
+			return ['uuid' => $uuid, 'status' => 'updated', 'id' => (int)$existing['id']];
+		}
+		try {
+			$created = $this->create(
+				$userId,
+				$bookId,
+				(string)($item['kind'] ?? 'highlight'),
+				isset($item['color']) && is_string($item['color']) ? $item['color'] : null,
+				isset($item['locator']) && is_array($item['locator']) ? $item['locator'] : [],
+				isset($item['quote']) && is_string($item['quote']) ? $item['quote'] : null,
+				isset($item['note']) && is_string($item['note']) ? $item['note'] : null,
+				isset($item['source']) && is_string($item['source']) ? $item['source'] : 'companion',
+				$uuid,
+			);
+			return ['uuid' => $uuid, 'status' => 'created', 'id' => (int)$created['id']];
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
+			// A concurrent retry won the insert: the uuid is the identity, so
+			// report the existing row instead of a second annotation.
+			$existing = $this->findByUuid($userId, $uuid);
+			return ['uuid' => $uuid, 'status' => 'duplicate', 'id' => $existing !== null ? (int)$existing['id'] : null];
+		}
+	}
+
+	/** @return array<string,mixed> */
+	private function batchDelete(string $userId, int $bookId, string $uuid): array {
+		$existing = $this->findByUuid($userId, $uuid);
+		if ($existing === null || (int)$existing['book_id'] !== $bookId) {
+			return ['uuid' => $uuid, 'status' => 'not_found'];
+		}
+		if ($existing['deleted_at'] !== null) {
+			return ['uuid' => $uuid, 'status' => 'duplicate', 'id' => (int)$existing['id'], 'deleted' => true];
+		}
+		$this->delete($userId, (int)$existing['id']);
+		return ['uuid' => $uuid, 'status' => 'deleted', 'id' => (int)$existing['id'], 'deleted' => true];
+	}
+
+	/** @return array<string,mixed>|null */
+	private function findByUuid(string $userId, string $uuid): ?array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from(Schema::ANNOTATIONS)
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('uuid', $qb->createNamedParameter($uuid)));
+		$result = $qb->executeQuery();
+		$row = $result->fetch();
+		$result->closeCursor();
+		return $row === false ? null : $row;
+	}
+
+	/** @return array<string,mixed> */
+	private function decodeLocator(mixed $json): array {
+		if (!is_string($json) || $json === '') {
+			return [];
+		}
+		$decoded = json_decode($json, true);
+		return is_array($decoded) ? $decoded : [];
 	}
 
 	/** @return array<string,mixed> */
@@ -167,6 +296,7 @@ class AnnotationService {
 		return [
 			'id' => (int)$row['id'],
 			'bookId' => (int)$row['book_id'],
+			'uuid' => $row['uuid'] ?? null,
 			'kind' => (string)$row['kind'],
 			'color' => $row['color'] ?? null,
 			'locator' => $locator,
@@ -176,6 +306,7 @@ class AnnotationService {
 			'bookTitle' => isset($row['book_title']) ? (string)$row['book_title'] : null,
 			'createdAt' => (int)$row['created_at'],
 			'updatedAt' => (int)$row['updated_at'],
+			'deletedAt' => isset($row['deleted_at']) && $row['deleted_at'] !== null ? (int)$row['deleted_at'] : null,
 		];
 	}
 }

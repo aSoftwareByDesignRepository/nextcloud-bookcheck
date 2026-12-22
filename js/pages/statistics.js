@@ -50,6 +50,7 @@
 
 		var heatmap = $('bkc-heatmap');
 		heatmap.innerHTML = '';
+		var months = {};
 		(s.heatmap || []).forEach(function (day) {
 			var minutes = (Number(day.seconds) || 0) / 60;
 			var level = minutes <= 0 ? 0 : minutes < 15 ? 1 : minutes < 30 ? 2 : minutes < 60 ? 3 : 4;
@@ -57,7 +58,27 @@
 			cell.setAttribute('data-level', String(level));
 			cell.setAttribute('aria-hidden', 'true');
 			heatmap.appendChild(cell);
+			var key = String(day.day || '').slice(0, 7);
+			if (!months[key]) months[key] = { seconds: 0, days: 0 };
+			months[key].seconds += Number(day.seconds) || 0;
+			if ((Number(day.seconds) || 0) > 0) months[key].days += 1;
 		});
+		// AC-10-4: the visible heatmap is decorative; this table is the
+		// accessible alternative (same data, per month).
+		var tbody = $('bkc-heatmap-table-body');
+		if (tbody) {
+			tbody.innerHTML = '';
+			Object.keys(months).sort().forEach(function (key) {
+				var label = key;
+				try { label = new Date(key + '-01T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long' }); } catch (e) { /* keep key */ }
+				var tr = B.el('tr', {}, [
+					B.el('th', { scope: 'row', text: label }),
+					B.el('td', { text: fmtMinutes(months[key].seconds) }),
+					B.el('td', { text: String(months[key].days) })
+				]);
+				tbody.appendChild(tr);
+			});
+		}
 
 		var rhythm = s.rhythm || [];
 		var names = [t('Sunday'), t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday')];
@@ -157,6 +178,10 @@
 		$('bkc-session-minutes').value = '30';
 		$('bkc-session-error').textContent = '';
 		$('bkc-session-dialog').showModal();
+	});
+
+	$('bkc-log-empty-cta')?.addEventListener('click', function () {
+		$('bkc-add-session')?.click();
 	});
 
 	$('bkc-session-form')?.addEventListener('submit', async function (ev) {

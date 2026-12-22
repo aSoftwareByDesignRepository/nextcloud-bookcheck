@@ -26,6 +26,7 @@ class UploadController extends Controller
 	public function __construct(
 		IRequest $request,
 		private UploadService $uploads,
+		private \OCA\BookCheck\Service\DockService $docks,
 		private LoggerInterface $logger,
 		private ?string $userId,
 	) {
@@ -41,13 +42,19 @@ class UploadController extends Controller
 			if ($uid === '') {
 				throw new NotFoundException();
 			}
-			$destination = ScalarValue::int($this->request->getParam('destinationFileId'));
-			if ($destination === null || $destination < 1) {
-				throw new ValidationException('Choose a destination folder first.', ['destinationFileId' => 'required']);
-			}
 			$upload = $this->request->getUploadedFile('file');
 			if (!is_array($upload)) {
 				throw new ValidationException('Choose a file first.', ['file' => 'missing']);
+			}
+			$dockId = ScalarValue::int($this->request->getParam('dockId'));
+			if ($dockId !== null && $dockId > 0) {
+				// Review in dock first: the file lands in the dock folder and is
+				// evaluated there; the library is not touched until it is filed.
+				return new DataResponse(['ok' => true, 'dock' => $this->docks->receiveUpload($uid, $dockId, $upload)]);
+			}
+			$destination = ScalarValue::int($this->request->getParam('destinationFileId'));
+			if ($destination === null || $destination < 1) {
+				throw new ValidationException('Choose a destination folder first.', ['destinationFileId' => 'required']);
 			}
 			$relativePath = ScalarValue::string($this->request->getParam('relativePath', ''));
 			return new DataResponse(['ok' => true, 'upload' => $this->uploads->upload($uid, $destination, $upload, $relativePath)]);

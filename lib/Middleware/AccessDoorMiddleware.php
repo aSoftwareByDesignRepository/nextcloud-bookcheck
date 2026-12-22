@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\BookCheck\Middleware;
 
 use OCA\BookCheck\Exception\AccessDeniedException;
+use OCA\BookCheck\Exception\ForbiddenException;
 use OCA\BookCheck\Service\AccessControlService;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\NotFoundResponse;
@@ -41,6 +42,17 @@ class AccessDoorMiddleware extends Middleware {
 	}
 
 	public function afterException($controller, $methodName, \Exception $exception): Response {
+		if ($exception instanceof ForbiddenException) {
+			// AC-01-2: an explicit 403 for a caller who is inside the door but
+			// lacks the role. Resource ids stay on the uniform 404 path.
+			return new JSONResponse([
+				'ok' => false,
+				'success' => false,
+				'error' => 'forbidden',
+				'message' => $exception->getMessage(),
+				'fields' => (object)$exception->getFields(),
+			], 403);
+		}
 		if (!$exception instanceof AccessDeniedException) {
 			throw $exception;
 		}

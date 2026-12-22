@@ -3,12 +3,8 @@ $section = (string)($_['settingsSection'] ?? 'library');
 $isAdmin = !empty($_['isAppAdmin']);
 $accessDenied = !empty($_['accessDenied']);
 $unavailable = [
-	'dock' => ['title' => $l->t('Library Dock'), 'text' => $l->t('The Library Dock reviews incoming files before they join a library. It is not available in this build yet.')],
 	'metadata' => ['title' => $l->t('Metadata'), 'text' => $l->t('Metadata providers and match rules are not available in this build yet. Book metadata is read from the files themselves.')],
-	'kobo' => ['title' => $l->t('Kobo'), 'text' => $l->t('Kobo sync is not available in this build yet.')],
-	'koreader' => ['title' => $l->t('KOReader'), 'text' => $l->t('KOReader sync is not available in this build yet.')],
 	'hardcover' => ['title' => $l->t('Hardcover'), 'text' => $l->t('Hardcover sync is not available in this build yet.')],
-	'email' => ['title' => $l->t('Email'), 'text' => $l->t('Sending books by email is not available in this build yet. The send preflight is implemented; email delivery providers are not configured.')],
 	'requests' => ['title' => $l->t('Book requests'), 'text' => $l->t('Request sources and download clients are admin-only and off by default. The request queue itself works from the Book requests page.')],
 	'ai' => ['title' => $l->t('AI'), 'text' => $l->t('AI story guides and summaries are not available in this build yet. They require a Nextcloud TaskProcessing provider.')],
 	'agent' => ['title' => $l->t('AI access (MCP)'), 'text' => $l->t('Agent access is not available in this build yet.')],
@@ -80,8 +76,44 @@ $unavailable = [
 		<p class="bkc-muted"><?php p($l->t('Library folders are managed from the Library page. Scanning reads file metadata and never changes your source files.')); ?></p>
 		<p><a class="bkc-btn bkc-btn--primary" href="<?php echo htmlspecialchars(\OCP\Server::get(\OCP\IURLGenerator::class)->linkToRoute('bookcheck.page.library'), ENT_QUOTES, 'UTF-8'); ?>"><?php p($l->t('Open library')); ?></a></p>
 	</section>
-<?php elseif ($section === 'privacy'): ?>
+<?php elseif ($section === 'dock'): ?>
 	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Library Dock')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('Review files dropped into a dock folder before they join a library. The dock folder must not be inside the library folder.')); ?></p>
+		<div id="bkc-dock-settings-list" class="bkc-list" role="list"></div>
+		<div id="bkc-dock-settings-empty" class="bkc-empty" hidden>
+			<p><?php p($l->t('No dock yet. Choose a folder and a library below.')); ?></p>
+		</div>
+		<form id="bkc-dock-settings-form" class="bkc-form">
+			<div class="bkc-field">
+				<span class="bkc-field-label"><?php p($l->t('Dock folder')); ?></span>
+				<div class="bkc-row">
+					<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-dock-pick-folder"><?php p($l->t('Choose folder')); ?></button>
+					<span id="bkc-dock-folder" class="bkc-muted"><?php p($l->t('No folder chosen')); ?></span>
+				</div>
+			</div>
+			<label class="bkc-field"><span class="bkc-field-label"><?php p($l->t('Target library')); ?></span>
+				<select id="bkc-dock-target-library" class="bkc-input"></select>
+			</label>
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Confidence threshold')); ?></span>
+					<input id="bkc-dock-threshold" class="bkc-input bkc-input-small" type="number" min="50" max="100" value="85" inputmode="numeric">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Metadata mode')); ?></span>
+					<select id="bkc-dock-metadata-mode" class="bkc-input">
+						<option value="safe_merge"><?php p($l->t('Safe merge')); ?></option>
+						<option value="fetched_only"><?php p($l->t('Fetched only')); ?></option>
+						<option value="embedded_only"><?php p($l->t('Embedded only')); ?></option>
+					</select>
+				</label>
+				<label class="bkc-switch-field"><input id="bkc-dock-auto-file" type="checkbox"><span><?php p($l->t('Auto-file ready matches')); ?></span></label>
+				<label class="bkc-switch-field"><input id="bkc-dock-keep-original" type="checkbox" checked><span><?php p($l->t('Keep the original file')); ?></span></label>
+			</div>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Create dock')); ?></button></div>
+			<div id="bkc-dock-settings-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+<?php elseif ($section === 'privacy'): ?>	<section class="bkc-card">
 		<h2 class="bkc-card__title"><?php p($l->t('Your data')); ?></h2>
 		<p class="bkc-muted"><?php p($l->t('BookCheck keeps your reading progress, notes, collections and settings. Your book files stay in Nextcloud Files and are never copied into the app database.')); ?></p>
 		<div class="bkc-row">
@@ -126,6 +158,156 @@ $unavailable = [
 			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save')); ?></button></div>
 			<div id="bkc-sharing-status" class="bkc-status" role="status" aria-live="polite"></div>
 		</form>
+	</section>
+<?php elseif ($section === 'email'): ?>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Mail identity')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('The SMTP transport is configured on the Nextcloud server. This identity sets the sender and keeps its password write-only.')); ?></p>
+		<div id="bkc-email-providers" class="bkc-list" role="list"></div>
+		<form id="bkc-email-provider-form" class="bkc-form">
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Name')); ?></span>
+					<input id="bkc-provider-name" class="bkc-input" type="text" required maxlength="255">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Sender name')); ?></span>
+					<input id="bkc-provider-from-name" class="bkc-input" type="text" maxlength="255">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Sender address')); ?></span>
+					<input id="bkc-provider-from-address" class="bkc-input" type="email" required>
+				</label>
+			</div>
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('SMTP host')); ?></span>
+					<input id="bkc-provider-host" class="bkc-input" type="text" required>
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Port')); ?></span>
+					<input id="bkc-provider-port" class="bkc-input bkc-input-small" type="number" min="1" max="65535" value="587" inputmode="numeric">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Security')); ?></span>
+					<select id="bkc-provider-secure" class="bkc-input">
+						<option value="starttls">STARTTLS</option>
+						<option value="ssl">SSL/TLS</option>
+						<option value="none"><?php p($l->t('None')); ?></option>
+					</select>
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Username')); ?></span>
+					<input id="bkc-provider-username" class="bkc-input" type="text" autocomplete="off">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Password')); ?></span>
+					<input id="bkc-provider-password" class="bkc-input" type="password" autocomplete="new-password">
+					<span class="bkc-muted"><?php p($l->t('Leave empty to keep the saved password.')); ?></span>
+				</label>
+			</div>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save identity')); ?></button></div>
+			<div id="bkc-email-provider-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Recipients')); ?></h2>
+		<div id="bkc-email-recipients" class="bkc-list" role="list"></div>
+		<form id="bkc-email-recipient-form" class="bkc-form">
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Name')); ?></span>
+					<input id="bkc-recipient-name" class="bkc-input" type="text" required maxlength="255">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Email address')); ?></span>
+					<input id="bkc-recipient-email" class="bkc-input" type="email" required>
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Device')); ?></span>
+					<select id="bkc-recipient-device" class="bkc-input">
+						<option value="kindle"><?php p($l->t('Kindle')); ?></option>
+						<option value="generic"><?php p($l->t('Any email address')); ?></option>
+					</select>
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Preferred format')); ?></span>
+					<select id="bkc-recipient-format" class="bkc-input">
+						<option value=""><?php p($l->t('Automatic')); ?></option>
+						<option value="epub">EPUB</option>
+						<option value="pdf">PDF</option>
+					</select>
+				</label>
+			</div>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Add recipient')); ?></button></div>
+			<div id="bkc-email-recipient-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<?php if (!empty($_['mailCanSend'])): ?>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Send a book')); ?></h2>
+		<form id="bkc-email-send-form" class="bkc-form">
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Book')); ?></span>
+					<select id="bkc-email-send-book" class="bkc-input"></select>
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Recipient')); ?></span>
+					<select id="bkc-email-send-recipient" class="bkc-input"></select>
+				</label>
+				<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Send')); ?></button>
+			</div>
+			<p id="bkc-email-send-hint" class="bkc-muted"></p>
+			<div id="bkc-email-send-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<?php endif; ?>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Recipient groups')); ?></h2>
+		<div id="bkc-email-groups" class="bkc-list" role="list"></div>
+		<form id="bkc-email-group-form" class="bkc-form">
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Group name')); ?></span>
+					<input id="bkc-group-name" class="bkc-input" type="text" required maxlength="255">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Members')); ?></span>
+					<select id="bkc-group-members" class="bkc-input" multiple></select>
+				</label>
+				<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Add group')); ?></button>
+			</div>
+			<div id="bkc-email-group-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Email templates')); ?></h2>
+		<div id="bkc-email-templates" class="bkc-list" role="list"></div>
+		<form id="bkc-email-template-form" class="bkc-form">
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Template name')); ?></span>
+					<input id="bkc-template-name" class="bkc-input" type="text" required maxlength="255">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Subject')); ?></span>
+					<input id="bkc-template-subject" class="bkc-input" type="text" required value="Your book: {{title}}">
+				</label>
+			</div>
+			<label class="bkc-field"><span class="bkc-field-label"><?php p($l->t('Message')); ?></span>
+				<textarea id="bkc-template-body" class="bkc-input" rows="3" required>Hello,
+
+{{title}} by {{authors}} is attached.
+
+Sent from BookCheck.</textarea>
+				<span class="bkc-muted"><?php p($l->t('Variables:') . ' {{title}} {{authors}} {{series}} {{format}} {{publisher}} {{publishedYear}} {{isbn}} {{language}} {{senderName}}'); ?></span>
+			</label>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Add template')); ?></button></div>
+			<div id="bkc-email-template-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Email preferences')); ?></h2>
+		<form id="bkc-email-prefs-form" class="bkc-form">
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Default recipient')); ?></span>
+					<select id="bkc-email-pref-recipient" class="bkc-input"></select>
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Default template')); ?></span>
+					<select id="bkc-email-pref-template" class="bkc-input"></select>
+				</label>
+				<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save preferences')); ?></button>
+			</div>
+			<div id="bkc-email-prefs-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Send history')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('Sent means the mail server accepted the message. Amazon delivery is not confirmed by BookCheck.')); ?></p>
+		<div id="bkc-email-history" class="bkc-list" role="list"></div>
 	</section>
 <?php elseif ($section === 'opds'): ?>
 	<section class="bkc-card">
@@ -199,12 +381,162 @@ $unavailable = [
 				<div id="bkc-access-groups" class="bkc-picker" data-kind="group"></div>
 			</div>
 			<div class="bkc-field">
+				<span class="bkc-field-label"><?php p($l->t('Library managers')); ?></span>
+				<div id="bkc-access-managers" class="bkc-picker" data-kind="user"></div>
+				<span class="bkc-muted"><?php p($l->t('Library managers review book requests and resolve dock items. They cannot change server settings.')); ?></span>
+			</div>
+			<div class="bkc-field">
 				<span class="bkc-field-label"><?php p($l->t('App admins')); ?></span>
 				<div id="bkc-access-admins" class="bkc-picker" data-kind="user"></div>
 			</div>
 			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save access settings')); ?></button></div>
 			<div id="bkc-access-status" class="bkc-status" role="status" aria-live="polite"></div>
 		</form>
+	</section>
+<?php elseif ($section === 'koreader'): ?>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('KOReader devices')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('Install the BookCheck plugin in KOReader, then enter the server URL, your Nextcloud user name and a sync password created here. The password is shown once and stored only hashed.')); ?></p>
+		<div id="bkc-koreader-devices" class="bkc-list" role="list"></div>
+		<form id="bkc-koreader-device-form" class="bkc-form">
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Device name')); ?></span>
+					<input id="bkc-koreader-device-name" class="bkc-input" type="text" maxlength="255" placeholder="<?php p($l->t('My e-reader')); ?>">
+				</label>
+			</div>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Create sync password')); ?></button></div>
+			<div id="bkc-koreader-device-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+		<div id="bkc-koreader-credential" class="bkc-card bkc-card--nested" hidden>
+			<h3 class="bkc-card__title"><?php p($l->t('Sync password (shown once)')); ?></h3>
+			<p class="bkc-muted"><?php p($l->t('Enter this password in the BookCheck plugin on the device together with your Nextcloud user name. It cannot be shown again.')); ?></p>
+			<label class="bkc-field">
+				<span class="bkc-field-label"><?php p($l->t('Sync password')); ?></span>
+				<input id="bkc-koreader-credential-value" class="bkc-input" type="text" readonly spellcheck="false">
+			</label>
+		</div>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('KOReader sync preferences')); ?></h2>
+		<form id="bkc-koreader-prefs-form" class="bkc-form">
+			<label class="bkc-switch-field" for="bkc-koreader-sync-enabled">
+				<input id="bkc-koreader-sync-enabled" type="checkbox">
+				<span><?php p($l->t('Allow KOReader devices to sync')); ?></span>
+			</label>
+			<label class="bkc-switch-field" for="bkc-koreader-two-way">
+				<input id="bkc-koreader-two-way" type="checkbox">
+				<span><?php p($l->t('Two-way reading progress')); ?></span>
+			</label>
+			<label class="bkc-switch-field" for="bkc-koreader-highlights">
+				<input id="bkc-koreader-highlights" type="checkbox">
+				<span><?php p($l->t('Sync highlights and notes')); ?></span>
+			</label>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save preferences')); ?></button></div>
+			<div id="bkc-koreader-prefs-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('KOReader plugin and sync state')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('Matched books, stale positions and deletes waiting for a device acknowledgement.')); ?></p>
+		<div id="bkc-koreader-summary" class="bkc-row bkc-row--wrap"></div>
+		<div class="bkc-row"><a class="bkc-btn bkc-btn--secondary" id="bkc-koreader-plugin" href="<?php echo htmlspecialchars(\OCP\Server::get(\OCP\IURLGenerator::class)->linkToRoute('bookcheck.koreaderAdmin.plugin'), ENT_QUOTES, 'UTF-8'); ?>"><?php p($l->t('Download the KOReader plugin')); ?></a></div>
+	</section>
+<?php elseif ($section === 'kobo'): ?>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Kobo devices')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('Pair a Kobo e-reader by setting its sync URL (api_endpoint) in .kobo/Kobo/Kobo eReader.conf. The URL contains a one-time token: it is shown once and stored only hashed. Revoking a device stops it immediately.')); ?></p>
+		<div id="bkc-kobo-devices" class="bkc-list" role="list"></div>
+		<form id="bkc-kobo-device-form" class="bkc-form">
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Device name')); ?></span>
+					<input id="bkc-kobo-device-name" class="bkc-input" type="text" maxlength="255" placeholder="<?php p($l->t('My Kobo')); ?>">
+				</label>
+			</div>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Add device')); ?></button></div>
+			<div id="bkc-kobo-device-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+		<dialog id="bkc-kobo-rename-dialog" class="bkc-dialog">
+			<form id="bkc-kobo-rename-form" class="bkc-form">
+				<h3 class="bkc-card__title"><?php p($l->t('Rename device')); ?></h3>
+				<label class="bkc-field"><span class="bkc-field-label"><?php p($l->t('Device name')); ?></span>
+					<input id="bkc-kobo-rename-name" class="bkc-input" type="text" maxlength="255" required>
+				</label>
+				<div class="bkc-row">
+					<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save')); ?></button>
+					<button type="button" class="bkc-btn bkc-btn--secondary" data-bkc-close><?php p($l->t('Cancel')); ?></button>
+				</div>
+			</form>
+		</dialog>
+		<div id="bkc-kobo-token" class="bkc-card bkc-card--nested" hidden>
+			<h3 class="bkc-card__title"><?php p($l->t('Sync URL (shown once)')); ?></h3>
+			<p class="bkc-muted"><?php p($l->t('Copy this URL into the Kobo configuration below. It cannot be shown again; create a new device if you lose it.')); ?></p>
+			<label class="bkc-field">
+				<span class="bkc-field-label"><?php p($l->t('Sync URL')); ?></span>
+				<input id="bkc-kobo-sync-url" class="bkc-input" type="text" readonly spellcheck="false">
+			</label>
+			<div class="bkc-row"><button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-kobo-copy-url"><?php p($l->t('Copy URL')); ?></button></div>
+			<pre class="bkc-code">[ApplicationPreferences]
+api_endpoint=<span id="bkc-kobo-endpoint-hint"></span></pre>
+		</div>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Kobo sync preferences')); ?></h2>
+		<form id="bkc-kobo-prefs-form" class="bkc-form">
+			<label class="bkc-switch-field" for="bkc-kobo-sync-enabled">
+				<input id="bkc-kobo-sync-enabled" type="checkbox">
+				<span><?php p($l->t('Allow Kobo devices to sync')); ?></span>
+			</label>
+			<label class="bkc-switch-field" for="bkc-kobo-two-way">
+				<input id="bkc-kobo-two-way" type="checkbox">
+				<span><?php p($l->t('Two-way reading progress (forces KEPUB delivery)')); ?></span>
+			</label>
+			<label class="bkc-switch-field" for="bkc-kobo-highlights">
+				<input id="bkc-kobo-highlights" type="checkbox">
+				<span><?php p($l->t('Send BookCheck highlights to Kobo')); ?></span>
+			</label>
+			<label class="bkc-switch-field" for="bkc-kobo-convert">
+				<input id="bkc-kobo-convert" type="checkbox">
+				<span><?php p($l->t('Convert EPUB to KEPUB')); ?></span>
+			</label>
+			<label class="bkc-switch-field" for="bkc-kobo-hyphenation">
+				<input id="bkc-kobo-hyphenation" type="checkbox">
+				<span><?php p($l->t('Force hyphenation in KEPUB')); ?></span>
+			</label>
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Reading threshold (percent)')); ?></span>
+					<input id="bkc-kobo-reading-threshold" class="bkc-input bkc-input-small" type="number" min="0" max="99" step="0.5" inputmode="decimal">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Finished threshold (percent)')); ?></span>
+					<input id="bkc-kobo-finished-threshold" class="bkc-input bkc-input-small" type="number" min="1" max="100" step="0.5" inputmode="decimal">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('KEPUB conversion limit (MB)')); ?></span>
+					<input id="bkc-kobo-kepub-limit" class="bkc-input bkc-input-small" type="number" min="1" max="500" inputmode="numeric">
+				</label>
+			</div>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save preferences')); ?></button></div>
+			<div id="bkc-kobo-prefs-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Kobo activity')); ?></h2>
+		<div class="bkc-row bkc-row--wrap">
+			<label class="bkc-field-inline"><input id="bkc-kobo-failures-only" type="checkbox"> <?php p($l->t('Failures only')); ?></label>
+			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-kobo-refresh-activity"><?php p($l->t('Refresh')); ?></button>
+		</div>
+		<div class="bkc-table-wrap">
+			<table class="bkc-table" id="bkc-kobo-activity-table">
+				<caption class="bkc-muted"><?php p($l->t('Recent Kobo sync activity')); ?></caption>
+				<thead><tr>
+					<th scope="col"><?php p($l->t('Time')); ?></th>
+					<th scope="col"><?php p($l->t('Device')); ?></th>
+					<th scope="col"><?php p($l->t('Event')); ?></th>
+					<th scope="col"><?php p($l->t('Result')); ?></th>
+					<th scope="col"><?php p($l->t('Detail')); ?></th>
+				</tr></thead>
+				<tbody id="bkc-kobo-activity"></tbody>
+			</table>
+		</div>
+		<div id="bkc-kobo-activity-status" class="bkc-status" role="status" aria-live="polite"></div>
 	</section>
 <?php else: ?>
 	<section class="bkc-card">
