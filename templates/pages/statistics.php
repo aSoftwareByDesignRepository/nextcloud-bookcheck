@@ -17,7 +17,7 @@
 			<div class="bkc-stat-strip" id="bkc-stat-cards"></div>
 			<h3 class="bkc-card__title"><?php p($l->t('Last 12 months')); ?></h3>
 			<div class="bkc-heatmap" id="bkc-heatmap" aria-hidden="true"></div>
-			<table class="bkc-table" id="bkc-heatmap-table">
+			<table class="bkc-table bkc-table--cards" id="bkc-heatmap-table">
 				<caption class="bkc-muted"><?php p($l->t('Reading activity per month (table view)')); ?></caption>
 				<thead>
 					<tr>

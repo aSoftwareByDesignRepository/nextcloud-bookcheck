@@ -63,3 +63,26 @@ test('every settings topic renders as one active page at 320px', async ({ page }
 	await page.waitForURL((url) => url.pathname.includes(href), { timeout: 15_000 });
 	expect(consoleErrors).toEqual([]);
 });
+
+/**
+ * AC-15-8: the Kindle guidance in the email settings must actually render the
+ * provider sender address and the attachment limit - not merely exist in the
+ * markup as an empty paragraph filled by JS.
+ */
+test('email settings render the sender hint and the 50 MB guidance', async ({ page }) => {
+	await login(page);
+	const requesttoken = await page.evaluate(() => (window.OC && OC.requestToken) || '');
+	// Idempotent setup: a duplicate identity answers 422 on a rerun, which is fine.
+	await page.request.post('/apps/bookcheck/api/v1/email/providers', {
+		headers: { requesttoken },
+		form: { name: 'E2E sender', host: 'mailhog', port: '1025', secure: 'none', fromName: 'E2E', fromAddress: 'hint@example.test' },
+	});
+	await page.goto('/apps/bookcheck/settings/email');
+	await page.waitForLoadState('networkidle');
+	const hint = page.locator('#bkc-email-send-hint');
+	// An identity may already exist from an earlier run, so assert the rendered
+	// contract (sender address present + size guidance) rather than one address.
+	await expect(hint).toContainText('Sender:');
+	await expect(hint).toContainText('50 MB');
+	await expect(hint).toHaveText(/Sender: \S+@\S+ · One attachment, up to 50 MB/);
+});

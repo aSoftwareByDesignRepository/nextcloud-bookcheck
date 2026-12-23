@@ -17,7 +17,6 @@ if ($appsPageUrl !== '' && !str_starts_with($appsPageUrl, 'https://')) {
 }
 $features = [
 	['icon' => 'library', 'title' => $l->t('Your whole library'), 'hint' => $l->t('Browse every book you can access in Nextcloud, with covers and metadata.')],
-	['icon' => 'play', 'title' => $l->t('Read offline'), 'hint' => $l->t('Download books and keep reading without a connection.')],
 	['icon' => 'repeat', 'title' => $l->t('Progress that stays in sync'), 'hint' => $l->t('Your position, highlights and notes sync safely between web and mobile.')],
 	['icon' => 'upload', 'title' => $l->t('Upload from your phone'), 'hint' => $l->t('Send ebooks straight into your library folder.')],
 	['icon' => 'inbox', 'title' => $l->t('Requests and dock'), 'hint' => $l->t('Ask for books and review incoming files on the go.')],
@@ -29,7 +28,7 @@ $features = [
 		<div class="bkc-card__header-text">
 			<p class="bkc-get-app__eyebrow"><?php p($l->t('Official companion app')); ?></p>
 			<h2 class="bkc-card__title"><?php p($l->t('BookCheck Mobile')); ?></h2>
-			<p class="bkc-card__lead"><?php p($l->t('Read your Nextcloud library offline, keep your progress in sync, and upload books from your phone. The web app stays free.')); ?></p>
+			<p class="bkc-card__lead"><?php p($l->t('Read your Nextcloud library, keep your progress in sync, and upload books from your phone. The web app stays free.')); ?></p>
 		</div>
 	</div>
 	<div class="bkc-card__body">

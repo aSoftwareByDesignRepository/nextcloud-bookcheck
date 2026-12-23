@@ -632,8 +632,10 @@ class DockService
 			if ($created !== null) {
 				try {
 					$created->delete();
-				} catch (\Throwable) {
-					// best effort
+				} catch (\Throwable $cleanupError) {
+					// best-effort: the original failure is rethrown; a leftover
+					// partial copy is logged for operator cleanup.
+					$this->logger->debug('BookCheck dock copy cleanup failed', ['errorClass' => $cleanupError::class]);
 				}
 			}
 			$this->markError($userId, $itemId, $e::class);

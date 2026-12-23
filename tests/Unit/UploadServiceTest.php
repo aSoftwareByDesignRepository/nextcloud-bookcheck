@@ -10,6 +10,7 @@ use OCA\BookCheck\Service\FileAccessService;
 use OCA\BookCheck\Service\SettingsService;
 use OCA\BookCheck\Service\UploadService;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 /**
  * Upload path normalization is security-relevant: the client path/name is
@@ -25,6 +26,7 @@ final class UploadServiceTest extends TestCase
 			$this->createMock(FileAccessService::class),
 			$settings,
 			$this->createMock(AuditService::class),
+			$this->createMock(LoggerInterface::class),
 		);
 	}
 

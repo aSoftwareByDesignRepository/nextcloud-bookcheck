@@ -230,7 +230,7 @@ class KoreaderService
 			// A hash already bound to another book is never re-bound.
 			throw new NotFoundException();
 		}
-		$this->upsertState($userId, (int)$device['id'], $book, $documentHash, (string)($book['etag'] ?? ''));
+		$this->upsertState($userId, (int)$device['id'], $book, $documentHash, (string)$file->getEtag());
 		return ['matched' => true, 'bookId' => $bookId, 'document' => $documentHash];
 	}
 
@@ -255,7 +255,9 @@ class KoreaderService
 		$percentage = max(0.0, min(1.0, (float)$percentageRaw));
 		$deviceName = is_scalar($payload['device'] ?? null) ? mb_substr((string)$payload['device'], 0, 64) : 'KOReader';
 		$timestamp = is_numeric($payload['timestamp'] ?? null) ? (int)$payload['timestamp'] : time();
-		$stale = $row['etag_at_sync'] !== null && $row['etag_at_sync'] !== '' && (string)($book['etag'] ?? '') !== (string)$row['etag_at_sync'];
+		// The index etag is a hint; the file node is the authority (AC-FA-4).
+		$currentEtag = $this->currentEtag($userId, $book);
+		$stale = $row['etag_at_sync'] !== null && $row['etag_at_sync'] !== '' && $currentEtag !== (string)$row['etag_at_sync'];
 		$statusRaw = is_scalar($payload['status'] ?? null) ? (string)$payload['status'] : '';
 		$status = $this->mapStatus($statusRaw, $percentage);
 		$this->storeDeviceProgress($userId, (int)$device['id'], $book, $document, $progress, $percentage, $statusRaw, null, $timestamp, $stale);
@@ -284,6 +286,10 @@ class KoreaderService
 		}
 		$book = $this->books->getBook($userId, (int)$row['book_id']);
 		$current = $this->progress->getProgress($userId, (int)$book['id']);
+		if ($current === null && ($row['progress'] === null || $row['progress'] === '')) {
+			// The document is matched but no position exists yet.
+			throw new NotFoundException();
+		}
 		$byCanonical = $current !== null && (int)$current['updatedAt'] >= (int)$row['last_sync_at'];
 		$locator = $byCanonical ? ($current['locator'] ?? []) : $this->decodeJson($row['progress']);
 		$percentage = $byCanonical ? (max(0.0, min(100.0, (float)($current['percent'] ?? 0))) / 100) : (float)($row['percentage'] ?? 0);
@@ -719,7 +725,7 @@ class KoreaderService
 		if ($row === null && is_numeric($payload['bookId'] ?? null)) {
 			$book = $this->books->getBook($userId, (int)$payload['bookId']);
 			$document = $document !== '' ? $document : hash('md5', 'bookcheck:' . $book['id']);
-			$this->upsertState($userId, null, $book, $document, (string)($book['etag'] ?? ''));
+			$this->upsertState($userId, null, $book, $document, $this->currentEtag($userId, $book));
 			$row = $this->stateByDocument($userId, $document);
 		}
 		if ($row === null) {
@@ -727,6 +733,13 @@ class KoreaderService
 		}
 		$book = $this->books->getBook($userId, (int)$row['book_id']);
 		return ['book' => $book, 'state' => $row];
+	}
+
+	/** @param array<string,mixed> $book */
+	private function currentEtag(string $userId, array $book): string
+	{
+		$file = $this->files->resolveReadableFile($userId, (int)$book['fileId'], true);
+		return (string)$file->getEtag();
 	}
 
 	/** @return array<string,mixed>|null */

@@ -11,6 +11,12 @@ module.exports = defineConfig({
 	reporter: [['list']],
 	use: {
 		baseURL: process.env.NC_BASE_URL || 'http://localhost:8081',
+		// Shared workstation: the cached browser build may not match this
+		// Playwright version (sibling agents reinstall/clean the cache).
+		// Point at a working binary instead of re-downloading.
+		launchOptions: process.env.E2E_CHROMIUM_EXECUTABLE
+			? { executablePath: process.env.E2E_CHROMIUM_EXECUTABLE }
+			: {},
 		trace: 'retain-on-failure',
 		screenshot: 'only-on-failure',
 		colorScheme: 'light',

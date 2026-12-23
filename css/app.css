@@ -5,9 +5,14 @@
  * app-owned classes; never restyle pack-owned components.
  */
 /* ── bkc token definitions ──────────────────────────────────────────── */
---bkc-text-muted: var(--color-text-maxcontrast);
---bkc-surface: var(--color-main-background);
---bkc-surface-soft: var(--color-background-dark);
+/* Theme-dependent aliases resolve where Nextcloud sets --color-*
+   (same rule as css/common/tokens.css); a bare declaration outside a
+   selector is dropped by the browser and leaves the token undefined. */
+body {
+	--bkc-text-muted: var(--color-text-maxcontrast);
+	--bkc-surface: var(--color-main-background);
+	--bkc-surface-soft: var(--color-background-dark);
+}
 
 /* ---------- Shared page pieces not owned by the pack ---------- */
 .bkc-row {
@@ -293,8 +298,15 @@
 
 .bkc-field-inline {
 	display: inline-flex;
+	flex-wrap: wrap;
+	max-width: 100%;
 	align-items: center;
 	gap: var(--bkc-space-2);
+}
+
+.bkc-field-inline .bkc-input {
+	min-width: 0;
+	max-width: 100%;
 }
 
 .bkc-annotation-text {
@@ -420,6 +432,132 @@
 
 .bkc-item-row:last-child {
 	border-bottom: 0;
+}
+
+/* ---------- Style homes for app-owned structural classes ---------- */
+.bkc-row--wrap {
+	flex-wrap: wrap;
+}
+
+.bkc-field-label {
+	display: block;
+	font-size: var(--bkc-fs-sm);
+	font-weight: 600;
+	color: var(--color-main-text);
+}
+
+.bkc-field-inline .bkc-field-label {
+	margin: 0;
+}
+
+.bkc-card--nested {
+	padding: var(--bkc-space-4);
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-md);
+	background: var(--bkc-surface-soft);
+	box-shadow: none;
+}
+
+.bkc-code {
+	margin: var(--bkc-space-2) 0;
+	padding: var(--bkc-space-3);
+	border: 1px solid var(--bkc-border);
+	border-radius: var(--bkc-radius-sm);
+	background: var(--bkc-surface-soft);
+	font-family: var(--font-face-monospace, monospace);
+	font-size: var(--bkc-fs-sm);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.bkc-comic {
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-2);
+}
+
+.bkc-reader-toc-title {
+	margin: 0 0 var(--bkc-space-2);
+	padding: 0 var(--bkc-space-2);
+	font-size: var(--bkc-fs-md);
+}
+
+.bkc-item-row__main {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.bkc-item-row__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--bkc-space-2);
+}
+
+.bkc-list__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--bkc-space-3);
+	padding: var(--bkc-space-2) 0;
+	border-bottom: 1px solid var(--bkc-border);
+}
+
+.bkc-list__row:last-child {
+	border-bottom: 0;
+}
+
+.bkc-list__main {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.bkc-mode-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--bkc-space-2);
+}
+
+.bkc-get-app {
+	display: flex;
+	flex-direction: column;
+	gap: var(--bkc-space-3);
+}
+
+.bkc-get-app__store-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.25em;
+	height: 1.25em;
+}
+
+.bkc-get-app__store-icon svg {
+	width: 100%;
+	height: 100%;
+}
+
+.bkc-scope-results {
+	margin-top: var(--bkc-space-3);
+}
+
+/* Card-mode row header (table--cards is a pack recipe for td; a th row
+   header keeps its desktop semantics and needs the same stacked chrome). */
+@media (max-width: 768.98px) {
+	.bkc-table--cards th[scope='row'] {
+		display: block;
+		padding: var(--bkc-space-2) 0;
+		border-bottom: 1px solid var(--bkc-border);
+		text-align: start;
+		font-weight: 700;
+	}
 }
 
 /* ---------- Utility ---------- */
@@ -873,8 +1011,9 @@
 
 /* ---------- Book detail: keep compact controls compact ---------- */
 #content.app-bookcheck #app-content #bkc-book-status-select {
-	max-width: 18rem;
-	flex: 0 0 auto;
+	max-width: min(18rem, 100%);
+	flex: 0 1 auto;
+	min-width: 0;
 }
 
 /* ---------- Conversion jobs: one calm row per job ---------- */

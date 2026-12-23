@@ -4,9 +4,7 @@ $isAdmin = !empty($_['isAppAdmin']);
 $accessDenied = !empty($_['accessDenied']);
 $unavailable = [
 	'metadata' => ['title' => $l->t('Metadata'), 'text' => $l->t('Metadata providers and match rules are not available in this build yet. Book metadata is read from the files themselves.')],
-	'hardcover' => ['title' => $l->t('Hardcover'), 'text' => $l->t('Hardcover sync is not available in this build yet.')],
 	'requests' => ['title' => $l->t('Book requests'), 'text' => $l->t('Request sources and download clients are admin-only and off by default. The request queue itself works from the Book requests page.')],
-	'ai' => ['title' => $l->t('AI'), 'text' => $l->t('AI story guides and summaries are not available in this build yet. They require a Nextcloud TaskProcessing provider.')],
 	'agent' => ['title' => $l->t('AI access (MCP)'), 'text' => $l->t('Agent access is not available in this build yet.')],
 ];
 ?>
@@ -393,6 +391,168 @@ Sent from BookCheck.</textarea>
 			<div id="bkc-access-status" class="bkc-status" role="status" aria-live="polite"></div>
 		</form>
 	</section>
+<?php elseif ($section === 'ai'): ?>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('AI features')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('BookCheck uses the AI providers configured in Nextcloud TaskProcessing. It never stores provider credentials.')); ?></p>
+		<form id="bkc-ai-admin-form" class="bkc-form">
+			<label class="bkc-switch-field" for="bkc-ai-enabled">
+				<input id="bkc-ai-enabled" type="checkbox">
+				<span><?php p($l->t('Enable server AI')); ?></span>
+			</label>
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Monthly server budget (milli-units)')); ?></span>
+					<input id="bkc-ai-budget" class="bkc-input bkc-input-small" type="number" min="0" max="1000000" inputmode="numeric">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Per-reader monthly allowance (milli-units)')); ?></span>
+					<input id="bkc-ai-allowance" class="bkc-input bkc-input-small" type="number" min="0" max="1000000" inputmode="numeric">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Cost per 1,000 tokens (milli-units)')); ?></span>
+					<input id="bkc-ai-cost" class="bkc-input bkc-input-small" type="number" min="1" max="1000" inputmode="numeric">
+				</label>
+			</div>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save')); ?></button></div>
+			<div id="bkc-ai-admin-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Data protection notice')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('Before readers can use AI features, an administrator must acknowledge the current data-protection notice. Book text excerpts are sent to the configured TaskProcessing provider only after a reader consents.')); ?></p>
+		<p id="bkc-ai-ack-status" class="bkc-muted"></p>
+		<div class="bkc-row"><button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-ai-acknowledge"><?php p($l->t('Acknowledge notice')); ?></button></div>
+		<div id="bkc-ai-ack-feedback" class="bkc-status" role="status" aria-live="polite"></div>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Feature switches')); ?></h2>
+		<form id="bkc-ai-features-form" class="bkc-form">
+			<label class="bkc-switch-field"><input id="bkc-ai-feature-guide" type="checkbox"> <span><?php p($l->t('Story guides')); ?></span></label>
+			<label class="bkc-switch-field"><input id="bkc-ai-feature-constellations" type="checkbox"> <span><?php p($l->t('Constellations and sky')); ?></span></label>
+			<label class="bkc-switch-field"><input id="bkc-ai-feature-recap" type="checkbox"> <span><?php p($l->t('Recaps')); ?></span></label>
+			<label class="bkc-switch-field"><input id="bkc-ai-feature-ask" type="checkbox"> <span><?php p($l->t('Ask about the story so far')); ?></span></label>
+			<label class="bkc-switch-field"><input id="bkc-ai-feature-photo" type="checkbox"> <span><?php p($l->t('Photo scans (companion camera)')); ?></span></label>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save')); ?></button></div>
+			<div id="bkc-ai-features-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Text-to-speech')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('Voices come from Nextcloud TaskProcessing or an OpenAI-compatible TTS endpoint. The API key is write-only.')); ?></p>
+		<form id="bkc-tts-admin-form" class="bkc-form">
+			<label class="bkc-switch-field" for="bkc-tts-enabled">
+				<input id="bkc-tts-enabled" type="checkbox">
+				<span><?php p($l->t('Enable server text-to-speech')); ?></span>
+			</label>
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Provider URL')); ?></span>
+					<input id="bkc-tts-provider-url" class="bkc-input" type="url" placeholder="https://tts.example.org/v1" autocomplete="off" spellcheck="false">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('API key')); ?></span>
+					<input id="bkc-tts-api-key" class="bkc-input" type="password" autocomplete="new-password">
+					<span class="bkc-muted" id="bkc-tts-key-state"></span>
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Model')); ?></span>
+					<input id="bkc-tts-model" class="bkc-input" type="text" maxlength="128" autocomplete="off">
+				</label>
+			</div>
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Voices (comma-separated ids)')); ?></span>
+					<input id="bkc-tts-voices" class="bkc-input" type="text" autocomplete="off">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Default voice')); ?></span>
+					<input id="bkc-tts-default-voice" class="bkc-input" type="text" maxlength="64">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Timeout (seconds)')); ?></span>
+					<input id="bkc-tts-timeout" class="bkc-input bkc-input-small" type="number" min="5" max="300" inputmode="numeric">
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Monthly character cap')); ?></span>
+					<input id="bkc-tts-char-cap" class="bkc-input bkc-input-small" type="number" min="0" max="100000000" inputmode="numeric">
+				</label>
+			</div>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save')); ?></button></div>
+			<div id="bkc-tts-admin-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+		<form id="bkc-tts-user-form" class="bkc-form">
+			<h3 class="bkc-card__title"><?php p($l->t('Your voice')); ?></h3>
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Voice')); ?></span>
+					<select id="bkc-tts-voice" class="bkc-input"></select>
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Speed')); ?></span>
+					<input id="bkc-tts-speed" class="bkc-input bkc-input-small" type="number" min="0.5" max="4" step="0.1" inputmode="decimal">
+				</label>
+			</div>
+			<div class="bkc-row"><button type="submit" class="bkc-btn bkc-btn--secondary"><?php p($l->t('Save preferences')); ?></button></div>
+			<div id="bkc-tts-user-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Usage this month')); ?></h2>
+		<div id="bkc-ai-usage" class="bkc-list" role="list"></div>
+	</section>
+<?php elseif ($section === 'hardcover'): ?>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Hardcover sync')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('Paste a Hardcover API token. It is stored encrypted and never shown again; only the last validation result is kept.')); ?></p>
+		<form id="bkc-hardcover-token-form" class="bkc-form">
+			<label class="bkc-field">
+				<span class="bkc-field-label"><?php p($l->t('API token')); ?></span>
+				<input id="bkc-hardcover-token" class="bkc-input" type="password" autocomplete="off" spellcheck="false">
+				<span class="bkc-muted" id="bkc-hardcover-token-state"></span>
+			</label>
+			<div class="bkc-row">
+				<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save token')); ?></button>
+				<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-hardcover-validate"><?php p($l->t('Test connection')); ?></button>
+			</div>
+			<div id="bkc-hardcover-token-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Sync behaviour')); ?></h2>
+		<form id="bkc-hardcover-settings-form" class="bkc-form">
+			<label class="bkc-switch-field" for="bkc-hardcover-enabled">
+				<input id="bkc-hardcover-enabled" type="checkbox">
+				<span><?php p($l->t('Enable Hardcover sync')); ?></span>
+			</label>
+			<div class="bkc-row bkc-row--wrap">
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Books to sync')); ?></span>
+					<select id="bkc-hardcover-scope" class="bkc-input">
+						<option value="all"><?php p($l->t('All eligible books')); ?></option>
+						<option value="selected"><?php p($l->t('Selected books only')); ?></option>
+					</select>
+				</label>
+				<label class="bkc-field-inline"><span class="bkc-field-label"><?php p($l->t('Privacy')); ?></span>
+					<select id="bkc-hardcover-privacy" class="bkc-input">
+						<option value="public"><?php p($l->t('Public')); ?></option>
+						<option value="followers"><?php p($l->t('Followers only')); ?></option>
+						<option value="private"><?php p($l->t('Private')); ?></option>
+					</select>
+				</label>
+			</div>
+			<fieldset class="bkc-field">
+				<legend class="bkc-field-label"><?php p($l->t('Sync when')); ?></legend>
+				<label class="bkc-field-inline"><input id="bkc-hardcover-trigger-status" type="checkbox"> <?php p($l->t('Status changes')); ?></label>
+				<label class="bkc-field-inline"><input id="bkc-hardcover-trigger-progress" type="checkbox"> <?php p($l->t('Progress changes')); ?></label>
+				<label class="bkc-field-inline"><input id="bkc-hardcover-trigger-rating" type="checkbox"> <?php p($l->t('Rating changes')); ?></label>
+			</fieldset>
+			<div class="bkc-row">
+				<button type="submit" class="bkc-btn bkc-btn--primary"><?php p($l->t('Save settings')); ?></button>
+				<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-hardcover-sync-now"><?php p($l->t('Sync now')); ?></button>
+			</div>
+			<div id="bkc-hardcover-settings-status" class="bkc-status" role="status" aria-live="polite"></div>
+		</form>
+		<div id="bkc-hardcover-summary" class="bkc-row bkc-row--wrap"></div>
+	</section>
+	<section class="bkc-card">
+		<h2 class="bkc-card__title"><?php p($l->t('Import from Hardcover')); ?></h2>
+		<p class="bkc-muted"><?php p($l->t('Preview first: nothing is written until you choose what to import. Existing statuses are never overwritten.')); ?></p>
+		<div class="bkc-row">
+			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-hardcover-preview"><?php p($l->t('Preview')); ?></button>
+			<label class="bkc-field-inline"><input id="bkc-hardcover-import-progress" type="checkbox"> <?php p($l->t('Import progress too')); ?></label>
+			<button type="button" class="bkc-btn bkc-btn--primary" id="bkc-hardcover-import" disabled><?php p($l->t('Import selected')); ?></button>
+		</div>
+		<div id="bkc-hardcover-preview-status" class="bkc-status" role="status" aria-live="polite"></div>
+		<div id="bkc-hardcover-preview"></div>
+	</section>
 <?php elseif ($section === 'koreader'): ?>
 	<section class="bkc-card">
 		<h2 class="bkc-card__title"><?php p($l->t('KOReader devices')); ?></h2>
@@ -524,7 +684,7 @@ api_endpoint=<span id="bkc-kobo-endpoint-hint"></span></pre>
 			<button type="button" class="bkc-btn bkc-btn--secondary" id="bkc-kobo-refresh-activity"><?php p($l->t('Refresh')); ?></button>
 		</div>
 		<div class="bkc-table-wrap">
-			<table class="bkc-table" id="bkc-kobo-activity-table">
+			<table class="bkc-table bkc-table--cards" id="bkc-kobo-activity-table">
 				<caption class="bkc-muted"><?php p($l->t('Recent Kobo sync activity')); ?></caption>
 				<thead><tr>
 					<th scope="col"><?php p($l->t('Time')); ?></th>

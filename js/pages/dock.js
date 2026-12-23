@@ -161,7 +161,7 @@
 		var resolution = chosen ? chosen.value : 'add_format';
 		if (resolution === 'open') {
 			var item = state.items.filter(function (i) { return i.id === state.resolveId; })[0];
-			if (item && item.matchBookId) window.location.href = '/apps/bookcheck/book/' + item.matchBookId;
+			if (item && item.matchBookId) window.location.href = OC.generateUrl('/apps/bookcheck/book/' + item.matchBookId);
 			return;
 		}
 		try {

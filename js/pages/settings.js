@@ -192,7 +192,7 @@
 								dockStatus(t('Scanned') + ' ' + r.scan.scanned + ' · ' + t('filed') + ' ' + r.scan.filed);
 							} catch (e) { dockStatus(e.message || t('The scan failed.')); }
 						} }),
-						B.el('a', { className: 'bkc-btn bkc-btn--secondary', href: '/apps/bookcheck/dock', text: t('Open dock') })
+						B.el('a', { className: 'bkc-btn bkc-btn--secondary', href: OC.generateUrl('/apps/bookcheck/dock'), text: t('Open dock') })
 					])
 				]));
 			});
@@ -667,7 +667,7 @@
 					])
 				]);
 				if (device.revoked) {
-					row.appendChild(B.el('span', { className: 'bkc-badge bkc-badge--muted', text: t('Revoked') }));
+					row.appendChild(B.el('span', { className: 'bkc-badge bkc-badge--neutral', text: t('Revoked') }));
 				} else {
 					var rename = B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--secondary bkc-btn--small', text: t('Rename') });
 					rename.addEventListener('click', function () {
@@ -699,11 +699,11 @@
 				body.innerHTML = '';
 				(data.activity || []).forEach(function (entry) {
 					var tr = B.el('tr');
-					tr.appendChild(B.el('td', { text: new Date(entry.createdAt * 1000).toLocaleString() }));
-					tr.appendChild(B.el('td', { text: entry.deviceName || '—' }));
-					tr.appendChild(B.el('td', { text: entry.eventType }));
-					tr.appendChild(B.el('td', { text: entry.result === 'failure' ? t('Failure') : t('Success') }));
-					tr.appendChild(B.el('td', { text: entry.errorClass || '—' }));
+					tr.appendChild(B.el('td', { 'data-cell': t('Time'), text: new Date(entry.createdAt * 1000).toLocaleString() }));
+					tr.appendChild(B.el('td', { 'data-cell': t('Device'), text: entry.deviceName || '—' }));
+					tr.appendChild(B.el('td', { 'data-cell': t('Event'), text: entry.eventType }));
+					tr.appendChild(B.el('td', { 'data-cell': t('Result'), text: entry.result === 'failure' ? t('Failure') : t('Success') }));
+					tr.appendChild(B.el('td', { 'data-cell': t('Detail'), text: entry.errorClass || '—' }));
 					body.appendChild(tr);
 				});
 				if (!body.children.length) {
@@ -811,7 +811,7 @@
 					])
 				]);
 				if (device.revoked) {
-					row.appendChild(B.el('span', { className: 'bkc-badge bkc-badge--muted', text: t('Revoked') }));
+					row.appendChild(B.el('span', { className: 'bkc-badge bkc-badge--neutral', text: t('Revoked') }));
 				} else {
 					var revoke = B.el('button', { type: 'button', className: 'bkc-btn bkc-btn--danger bkc-btn--small', text: t('Revoke') });
 					revoke.addEventListener('click', async function () {
@@ -880,6 +880,309 @@
 		});
 
 		loadKr();
+	}
+
+	/* ================= Hardcover ================= */
+
+	if ($('bkc-hardcover-token-form')) {
+		var hcPreview = null;
+
+		function hcFill(settings) {
+			$('bkc-hardcover-enabled').checked = !!settings.enabled;
+			$('bkc-hardcover-scope').value = settings.scope || 'all';
+			$('bkc-hardcover-privacy').value = settings.privacy || 'private';
+			$('bkc-hardcover-trigger-status').checked = !!(settings.triggers || {}).status;
+			$('bkc-hardcover-trigger-progress').checked = !!(settings.triggers || {}).progress;
+			$('bkc-hardcover-trigger-rating').checked = !!(settings.triggers || {}).rating;
+			$('bkc-hardcover-token-state').textContent = settings.hasToken
+				? (settings.tokenValid ? t('A token is saved and was validated.') : t('A token is saved but not validated yet.'))
+				: t('No token saved.');
+		}
+
+		function hcSummary(settings) {
+			var host = $('bkc-hardcover-summary');
+			host.innerHTML = '';
+			var queue = settings.queue || {};
+			[
+				[t('Matched books'), settings.matchedBooks || 0],
+				[t('Queued'), (queue.pending || 0)],
+				[t('Failed'), (queue.failed || 0)],
+				[t('Last sync'), settings.lastSyncAt ? new Date(settings.lastSyncAt * 1000).toLocaleString() : t('Never')]
+			].forEach(function (entry) {
+				host.appendChild(B.el('span', { className: 'bkc-badge bkc-badge--neutral', text: entry[0] + ': ' + entry[1] }));
+			});
+		}
+
+		async function loadHc() {
+			try {
+				var data = await B.api('/api/v1/hardcover');
+				hcFill(data.settings || {});
+				hcSummary(data.settings || {});
+			} catch (e) { status('bkc-hardcover-token-status', e.message || t('Could not load.')); }
+		}
+
+		$('bkc-hardcover-token-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			var token = $('bkc-hardcover-token').value.trim();
+			if (!token) { status('bkc-hardcover-token-status', t('Enter a token first.')); return; }
+			status('bkc-hardcover-token-status', t('Saving…'));
+			try {
+				var data = await B.api('/api/v1/hardcover/settings', { method: 'PUT', body: { token: token } });
+				$('bkc-hardcover-token').value = '';
+				hcFill(data.settings || {});
+				status('bkc-hardcover-token-status', t('Saved. Test the connection to validate it.'));
+			} catch (e) { status('bkc-hardcover-token-status', e.message || t('Could not save.')); }
+		});
+
+		$('bkc-hardcover-validate').addEventListener('click', async function () {
+			status('bkc-hardcover-token-status', t('Testing…'));
+			try {
+				var data = await B.api('/api/v1/hardcover/validate', { method: 'POST' });
+				status('bkc-hardcover-token-status', data.ok ? t('Connection works.') : t('The token was rejected.'));
+				await loadHc();
+			} catch (e) { status('bkc-hardcover-token-status', e.message || t('The token was rejected.')); }
+		});
+
+		$('bkc-hardcover-settings-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-hardcover-settings-status', t('Saving…'));
+			try {
+				var data = await B.api('/api/v1/hardcover/settings', { method: 'PUT', body: {
+					enabled: $('bkc-hardcover-enabled').checked,
+					scope: $('bkc-hardcover-scope').value,
+					privacy: $('bkc-hardcover-privacy').value,
+					triggers: {
+						status: $('bkc-hardcover-trigger-status').checked,
+						progress: $('bkc-hardcover-trigger-progress').checked,
+						rating: $('bkc-hardcover-trigger-rating').checked
+					}
+				} });
+				hcFill(data.settings || {});
+				status('bkc-hardcover-settings-status', t('Saved.'));
+			} catch (e) { status('bkc-hardcover-settings-status', e.message || t('Could not save.')); }
+		});
+
+		$('bkc-hardcover-sync-now').addEventListener('click', async function () {
+			status('bkc-hardcover-settings-status', t('Syncing…'));
+			try {
+				var data = await B.api('/api/v1/hardcover/sync', { method: 'POST' });
+				hcSummary(data.summary || {});
+				status('bkc-hardcover-settings-status', t('Sync finished.') + ' ' + t('Queued') + ': ' + (data.enqueued || 0) + ', ' + t('Sent') + ': ' + (data.sent || 0));
+			} catch (e) { status('bkc-hardcover-settings-status', e.message || t('Could not sync.')); }
+		});
+
+		function hcRenderPreview(preview) {
+			var host = $('bkc-hardcover-preview');
+			host.innerHTML = '';
+			hcPreview = preview;
+			var any = false;
+			[['ready', t('Ready')], ['review', t('Review')], ['conflicts', t('Conflicts')], ['unmatched', t('Unmatched')], ['skipped', t('Skipped')]].forEach(function (pair) {
+				var key = pair[0];
+				var items = preview[key] || [];
+				var section = B.el('section', { className: 'bkc-card bkc-card--nested' }, [
+					B.el('h3', { className: 'bkc-card__title', text: pair[1] + ' (' + items.length + ')' })
+				]);
+				if (!items.length) {
+					section.appendChild(B.el('p', { className: 'bkc-muted', text: t('Nothing here.') }));
+				}
+				items.forEach(function (item) {
+					var label = B.el('label', { className: 'bkc-field-inline' });
+					if (key === 'ready' || key === 'review') {
+						var box = B.el('input', { type: 'checkbox', value: String(item.hardcoverId || '') });
+						box.addEventListener('change', hcUpdateImportButton);
+						label.appendChild(box);
+						any = true;
+					}
+					label.appendChild(document.createTextNode(' ' + (item.title || '') + ' → ' + (item.localStatus || t('no local match')) + ' / ' + (item.remoteStatus || '')));
+					section.appendChild(label);
+				});
+				host.appendChild(section);
+			});
+			$('bkc-hardcover-import').disabled = !any;
+		}
+
+		function hcUpdateImportButton() {
+			var boxes = $('bkc-hardcover-preview').querySelectorAll('input[type="checkbox"]:checked');
+			$('bkc-hardcover-import').disabled = boxes.length === 0;
+		}
+
+		$('bkc-hardcover-preview').addEventListener('click', async function () {
+			status('bkc-hardcover-preview-status', t('Loading preview…'));
+			try {
+				var data = await B.api('/api/v1/hardcover/pull/preview', { method: 'POST' });
+				hcRenderPreview(data.preview || {});
+				status('bkc-hardcover-preview-status', t('Preview loaded. Nothing was changed.'));
+			} catch (e) { status('bkc-hardcover-preview-status', e.message || t('Could not load the preview.')); }
+		});
+
+		$('bkc-hardcover-import').addEventListener('click', async function () {
+			var ids = [];
+			$('bkc-hardcover-preview').querySelectorAll('input[type="checkbox"]:checked').forEach(function (box) { ids.push(parseInt(box.value, 10)); });
+			if (!ids.length) return;
+			status('bkc-hardcover-preview-status', t('Importing…'));
+			try {
+				var data = await B.api('/api/v1/hardcover/pull/import', { method: 'POST', body: { hardcoverIds: ids, importProgress: $('bkc-hardcover-import-progress').checked } });
+				status('bkc-hardcover-preview-status', t('Imported') + ': ' + data.result.imported + ', ' + t('Skipped') + ': ' + data.result.skipped);
+				await loadHc();
+			} catch (e) { status('bkc-hardcover-preview-status', e.message || t('Could not import.')); }
+		});
+
+		loadHc();
+	}
+
+	/* ================= AI ================= */
+
+	if ($('bkc-ai-admin-form')) {
+		async function loadAi() {
+			try {
+				var data = await B.api('/api/v1/settings/ai');
+				var s = data.settings || {};
+				$('bkc-ai-enabled').checked = !!s.ai_enabled;
+				$('bkc-ai-budget').value = s.ai_monthly_budget_milli;
+				$('bkc-ai-allowance').value = s.ai_reader_allowance_milli;
+				$('bkc-ai-cost').value = s.ai_cost_per_1k_milli;
+			} catch (e) { status('bkc-ai-admin-status', e.message || t('Could not load.')); }
+			try {
+				var availability = await B.api('/api/v1/ai/availability');
+				var ack = (availability.availability || {}).ack || {};
+				$('bkc-ai-ack-status').textContent = ack.acknowledged
+					? t('Notice acknowledged') + ': ' + (ack.version || '') + ' (' + (ack.acknowledgedBy || '') + ')'
+					: t('The current notice is not acknowledged yet. AI features stay off.');
+			} catch (e) { /* the notice line stays empty */ }
+			try {
+				var features = await B.api('/api/v1/ai/features');
+				var f = features.features || {};
+				$('bkc-ai-feature-guide').checked = !!f.guide;
+				$('bkc-ai-feature-constellations').checked = !!f.constellations;
+				$('bkc-ai-feature-recap').checked = !!f.recap;
+				$('bkc-ai-feature-ask').checked = !!f.ask;
+				$('bkc-ai-feature-photo').checked = !!f.photoScan;
+			} catch (e) { /* switches keep their defaults */ }
+			try {
+				var usage = await B.api('/api/v1/ai/usage');
+				var host = $('bkc-ai-usage');
+				host.innerHTML = '';
+				var budget = usage.budget || {};
+				host.appendChild(B.el('p', { className: 'bkc-muted', text: t('Server budget') + ': ' + (budget.serverUsedMilli || 0) + ' / ' + (budget.monthlyBudgetMilli || 0) + ' · ' + t('Your allowance') + ': ' + (budget.userUsedMilli || 0) + ' / ' + (budget.readerAllowanceMilli || 0) }));
+				(usage.usage || []).forEach(function (row) {
+					host.appendChild(B.el('div', { className: 'bkc-list__row', role: 'listitem', text: row.month + ' · ' + row.feature + ' · ' + row.requests + ' · ' + row.costMilli }));
+				});
+				if (!(usage.usage || []).length) {
+					host.appendChild(B.el('p', { className: 'bkc-muted', text: t('No AI usage yet.') }));
+				}
+			} catch (e) { /* usage is optional */ }
+		}
+
+		$('bkc-ai-admin-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-ai-admin-status', t('Saving…'));
+			try {
+				await B.api('/api/v1/settings/ai', { method: 'PUT', body: {
+					ai_enabled: $('bkc-ai-enabled').checked,
+					ai_monthly_budget_milli: parseInt($('bkc-ai-budget').value, 10) || 0,
+					ai_reader_allowance_milli: parseInt($('bkc-ai-allowance').value, 10) || 0,
+					ai_cost_per_1k_milli: parseInt($('bkc-ai-cost').value, 10) || 2
+				} });
+				status('bkc-ai-admin-status', t('Saved.'));
+			} catch (e) { status('bkc-ai-admin-status', e.message || t('Could not save.')); }
+		});
+
+		$('bkc-ai-acknowledge').addEventListener('click', async function () {
+			status('bkc-ai-ack-feedback', t('Saving…'));
+			try {
+				await B.api('/api/v1/ai/acknowledge', { method: 'POST' });
+				status('bkc-ai-ack-feedback', t('Notice acknowledged.'));
+				await loadAi();
+			} catch (e) { status('bkc-ai-ack-feedback', e.message || t('Could not save.')); }
+		});
+
+		$('bkc-ai-features-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-ai-features-status', t('Saving…'));
+			try {
+				await B.api('/api/v1/ai/features', { method: 'PUT', body: {
+					guide: $('bkc-ai-feature-guide').checked,
+					constellations: $('bkc-ai-feature-constellations').checked,
+					recap: $('bkc-ai-feature-recap').checked,
+					ask: $('bkc-ai-feature-ask').checked,
+					photoScan: $('bkc-ai-feature-photo').checked
+				} });
+				status('bkc-ai-features-status', t('Saved.'));
+			} catch (e) { status('bkc-ai-features-status', e.message || t('Could not save.')); }
+		});
+
+		loadAi();
+	}
+
+	/* ================= Text-to-speech ================= */
+
+	if ($('bkc-tts-admin-form')) {
+		function fillTtsVoices(voices, selected) {
+			var select = $('bkc-tts-voice');
+			select.innerHTML = '';
+			(voices || []).forEach(function (voice) {
+				var option = B.el('option', { value: voice.id, text: voice.name || voice.id });
+				if (voice.id === selected) option.selected = true;
+				select.appendChild(option);
+			});
+		}
+
+		async function loadTts() {
+			try {
+				var admin = await B.api('/api/v1/tts/admin');
+				var s = admin.settings || {};
+				$('bkc-tts-enabled').checked = !!s.enabled;
+				$('bkc-tts-provider-url').value = s.providerUrl || '';
+				$('bkc-tts-model').value = s.model || '';
+				$('bkc-tts-voices').value = (s.voices || []).map(function (v) { return v.id; }).join(', ');
+				$('bkc-tts-default-voice').value = s.defaultVoice || '';
+				$('bkc-tts-timeout').value = s.timeoutSeconds || 30;
+				$('bkc-tts-char-cap').value = s.monthlyCharCap || 0;
+				$('bkc-tts-key-state').textContent = s.hasApiKey ? t('An API key is saved. Leave empty to keep it.') : t('No API key saved.');
+			} catch (e) { status('bkc-tts-admin-status', e.message || t('Could not load.')); }
+			try {
+				var availability = await B.api('/api/v1/tts/availability');
+				var a = availability.availability || {};
+				fillTtsVoices(a.voices || [], (a.preferences || {}).voice);
+				$('bkc-tts-speed').value = (a.preferences || {}).speed || 1;
+				status('bkc-tts-admin-status', a.tts ? t('Text-to-speech is available.') : t('No TTS provider is available yet.'));
+			} catch (e) { /* voices stay empty */ }
+		}
+
+		$('bkc-tts-admin-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-tts-admin-status', t('Saving…'));
+			try {
+				var voices = $('bkc-tts-voices').value.split(',').map(function (id) { return id.trim(); }).filter(Boolean).map(function (id) { return { id: id, name: id }; });
+				await B.api('/api/v1/tts/admin', { method: 'PUT', body: {
+					enabled: $('bkc-tts-enabled').checked,
+					providerUrl: $('bkc-tts-provider-url').value.trim(),
+					apiKey: $('bkc-tts-api-key').value,
+					model: $('bkc-tts-model').value.trim(),
+					voices: voices,
+					defaultVoice: $('bkc-tts-default-voice').value.trim(),
+					timeoutSeconds: parseInt($('bkc-tts-timeout').value, 10) || 30,
+					monthlyCharCap: parseInt($('bkc-tts-char-cap').value, 10) || 0
+				} });
+				$('bkc-tts-api-key').value = '';
+				status('bkc-tts-admin-status', t('Saved.'));
+				await loadTts();
+			} catch (e) { status('bkc-tts-admin-status', e.message || t('Could not save.')); }
+		});
+
+		$('bkc-tts-user-form').addEventListener('submit', async function (ev) {
+			ev.preventDefault();
+			status('bkc-tts-user-status', t('Saving…'));
+			try {
+				await B.api('/api/v1/tts/preferences', { method: 'PUT', body: {
+					voice: $('bkc-tts-voice').value,
+					speed: parseFloat($('bkc-tts-speed').value) || 1
+				} });
+				status('bkc-tts-user-status', t('Saved.'));
+			} catch (e) { status('bkc-tts-user-status', e.message || t('Could not save.')); }
+		});
+
+		loadTts();
 	}
 
 })();

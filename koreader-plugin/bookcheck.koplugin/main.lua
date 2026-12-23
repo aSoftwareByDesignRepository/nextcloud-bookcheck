@@ -96,7 +96,14 @@ function BookCheck:authHeaders()
     if not cfg.server or not cfg.username or not cfg.credential then
         return nil
     end
-    return { ["Authorization"] = "Basic " .. base64(cfg.username .. ":" .. cfg.credential) }
+    -- The device credential is not a Nextcloud password, and Nextcloud
+    -- intercepts HTTP Basic before the app sees it. The BookCheck plugin
+    -- therefore sends its own header pair; a Nextcloud app password can
+    -- still be used with standard Basic auth.
+    return {
+        ["X-Auth-User"] = cfg.username,
+        ["X-Auth-Token"] = cfg.credential,
+    }
 end
 
 function BookCheck:request(method, path, body)

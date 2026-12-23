@@ -255,8 +255,11 @@ class AnnotationService {
 				'deleted_at' => $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT),
 				'source' => $qb->createNamedParameter('web'),
 			])->executeStatement();
-		} catch (\Throwable) {
-			// unique conflict means tombstone already exists; fine.
+		} catch (\Throwable $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
+			// Unique conflict means the tombstone already exists; fine.
 		}
 	}
 

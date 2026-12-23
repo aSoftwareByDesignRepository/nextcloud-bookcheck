@@ -15,6 +15,7 @@ use OCP\Files\NotFoundException as FilesNotFoundException;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\IDBConnection;
 use OCP\IURLGenerator;
+use Psr\Log\LoggerInterface;
 
 /**
  * FM-12: Kobo sync domain.
@@ -59,6 +60,7 @@ class KoboService
 		private CoverOverrideService $coverOverrides,
 		private IAppData $appData,
 		private IURLGenerator $urlGenerator,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -993,7 +995,9 @@ class KoboService
 		for ($i = 0; $i < $remove; $i++) {
 			try {
 				$entries[$i]->delete();
-			} catch (\Throwable) {
+			} catch (\Throwable $e) {
+				// best-effort: the Kobo cache is bounded again on the next sync.
+				$this->logger->debug('BookCheck Kobo cache entry kept', ['errorClass' => $e::class]);
 			}
 		}
 	}

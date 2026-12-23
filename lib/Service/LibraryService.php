@@ -526,8 +526,10 @@ class LibraryService
 				'scan_error' => $qb->createNamedParameter(mb_substr($errorClass, 0, 1000)),
 				'scanned_at' => $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT),
 			])->executeStatement();
-		} catch (\Throwable) {
-			// Best effort: a concurrent scan may already have written the row.
+		} catch (\Throwable $e) {
+			// best-effort: a concurrent scan may already have written the row;
+			// keep the error visible in the log instead of silently dropping it.
+			$this->logger->debug('BookCheck error metadata upsert lost a race', ['errorClass' => $e::class]);
 		}
 	}
 

@@ -6,6 +6,7 @@ namespace OCA\BookCheck\Controller;
 
 use OCA\BookCheck\Middleware\Attribute\Throttle;
 use OCA\BookCheck\AppInfo\Application;
+use OCA\BookCheck\Capabilities;
 use OCA\BookCheck\Exception\ConflictException;
 use OCA\BookCheck\Exception\ForbiddenException;
 use OCA\BookCheck\Exception\NotFoundException;
@@ -84,6 +85,7 @@ class ApiController extends Controller {
 	private function capabilities(): array {
 		return [
 			'formats' => ['epub', 'kepub', 'mobi', 'azw3', 'azw', 'fb2', 'pdf', 'djvu', 'cbz', 'cbr', 'cb7'],
+			'readerFormats' => Capabilities::readerFormats(),
 			'maxUploadMb' => 4096,
 			'opdsEnabled' => $this->settings->getBool('opds_enabled', false),
 			'collectionSharingEnabled' => $this->settings->getBool('collection_sharing_enabled', false),
@@ -575,6 +577,12 @@ class ApiController extends Controller {
 				'reading_threshold_percent' => (int)$this->settings->getString('reading_threshold_percent', '1'),
 				'finished_threshold_percent' => (int)$this->settings->getString('finished_threshold_percent', '95'),
 			],
+			'ai' => [
+				'ai_enabled' => $this->settings->getBool('ai_enabled', false),
+				'ai_monthly_budget_milli' => (int)$this->settings->getString('ai_monthly_budget_milli', '1000'),
+				'ai_reader_allowance_milli' => (int)$this->settings->getString('ai_reader_allowance_milli', '250'),
+				'ai_cost_per_1k_milli' => (int)$this->settings->getString('ai_cost_per_1k_milli', '2'),
+			],
 			'conversion' => [
 				'conversion_enabled' => $this->settings->getBool('conversion_enabled', false),
 				'converter_binary_path' => $this->settings->getString('converter_binary_path', ''),
@@ -594,6 +602,12 @@ class ApiController extends Controller {
 			'opds' => ['opds_enabled' => 'bool'],
 			'sharing' => ['collection_sharing_enabled' => 'bool'],
 			'reading' => ['reading_threshold_percent' => 'percent', 'finished_threshold_percent' => 'percent'],
+			'ai' => [
+				'ai_enabled' => 'bool',
+				'ai_monthly_budget_milli' => 'range:0:1000000',
+				'ai_reader_allowance_milli' => 'range:0:1000000',
+				'ai_cost_per_1k_milli' => 'range:1:1000',
+			],
 			'conversion' => [
 				'conversion_enabled' => 'bool',
 				'converter_binary_path' => 'path',

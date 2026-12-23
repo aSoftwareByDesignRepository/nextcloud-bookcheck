@@ -73,8 +73,8 @@
 				try { label = new Date(key + '-01T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long' }); } catch (e) { /* keep key */ }
 				var tr = B.el('tr', {}, [
 					B.el('th', { scope: 'row', text: label }),
-					B.el('td', { text: fmtMinutes(months[key].seconds) }),
-					B.el('td', { text: String(months[key].days) })
+					B.el('td', { 'data-cell': t('Time read'), text: fmtMinutes(months[key].seconds) }),
+					B.el('td', { 'data-cell': t('Days with reading'), text: String(months[key].days) })
 				]);
 				tbody.appendChild(tr);
 			});

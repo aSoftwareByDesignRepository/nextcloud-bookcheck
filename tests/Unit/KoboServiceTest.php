@@ -19,6 +19,7 @@ use OCP\Files\IAppData;
 use OCP\IDBConnection;
 use OCP\IURLGenerator;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 final class KoboServiceTest extends TestCase
 {
@@ -38,6 +39,7 @@ final class KoboServiceTest extends TestCase
 			$this->createMock(CoverOverrideService::class),
 			$this->createMock(IAppData::class),
 			$this->createMock(IURLGenerator::class),
+			$this->createMock(LoggerInterface::class),
 		);
 	}
 

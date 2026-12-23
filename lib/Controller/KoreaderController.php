@@ -257,6 +257,44 @@ class KoreaderController extends Controller
 		try {
 			$bookRow = $this->books->getBook($userId, $bookId);
 			$file = $this->files->resolveReadableFile($userId, (int)$bookRow['fileId'], true);
+			// AC-13-7/AC-21-2: a read-along EPUB is rebuilt audio-free for the
+			// device. If the rebuild fails the error is reported instead of
+			// silently transferring the embedded audio.
+			$readAlong = $this->files->withLocalCopy($file, static function (string $path): bool {
+				$zip = new \ZipArchive();
+				if ($zip->open($path, \ZipArchive::RDONLY) !== true) {
+					return false;
+				}
+				$entries = [];
+				for ($i = 0; $i < $zip->numFiles; $i++) {
+					$name = $zip->getNameIndex($i);
+					if (is_string($name)) {
+						$entries[] = $name;
+					}
+				}
+				$zip->close();
+				return \OCA\BookCheck\Util\ReadAlongDetector::isReadAlong($entries);
+			}, 536870912);
+			$temp = null;
+			$filename = 'book.epub';
+			if ($readAlong) {
+				$temp = tempnam(sys_get_temp_dir(), 'bkc-kr-');
+				if ($temp === false) {
+					return $this->notFound();
+				}
+				@chmod($temp, 0600);
+				$rebuilt = $this->files->withLocalCopy($file, function (string $source) use ($temp): array {
+					return (new \OCA\BookCheck\Service\KepubConverter())->createAudioFreeCopy($source, $temp);
+				}, 536870912);
+				if (!$rebuilt['ok']) {
+					@unlink($temp);
+					return new JSONResponse(['success' => false, 'error' => 'readalong_rebuild_failed'], Http::STATUS_UNPROCESSABLE_ENTITY);
+				}
+				$hash = (string)md5_file($temp);
+				$this->koreader->recordDownload($userId, $who, $bookId, $file, $hash);
+				$this->koreader->touchDevice((int)($who['id'] ?? 0), null, true);
+				return new \OCA\BookCheck\Service\TempFileDownloadResponse($temp, $filename, 'application/epub+zip');
+			}
 			// Record the exact content hash the device will compute, so its
 			// later progress uploads match this book deterministically.
 			$hash = $this->files->withLocalCopy($file, static fn(string $path): string => (string)md5_file($path), 536870912);

@@ -22,9 +22,10 @@ class IntegrationPermissionService
 	public const KOBO = 'kobo_sync';
 	public const KOREADER = 'koreader_sync';
 	public const HARDCOVER = 'hardcover_sync';
+	public const AI_BUILD = 'build_story_guides';
 
 	/** @var list<string> */
-	public const ALL = [self::KOBO, self::KOREADER, self::HARDCOVER];
+	public const ALL = [self::KOBO, self::KOREADER, self::HARDCOVER, self::AI_BUILD];
 
 	public function __construct(
 		private IConfig $config,

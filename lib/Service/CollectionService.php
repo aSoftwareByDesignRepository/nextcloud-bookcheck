@@ -101,10 +101,24 @@ class CollectionService
 		$items = $this->visibleItems($userId, $collectionId);
 		$data = $this->serialize($collection, $role, count($items));
 		$data['items'] = $items;
+		// Total anchors vs visible ones: the companion says "18 of 20" without
+		// ever seeing a foreign title.
+		$data['anchorCount'] = $this->countAnchors($collectionId);
 		$data['grants'] = $role === CollectionRoleCatalog::OWNER ? $this->listGrants($collectionId) : [];
 		$data['canShare'] = $this->access->canShare($userId);
 		$data['sharingEnabled'] = $this->access->sharingEnabled();
 		return $data;
+	}
+
+	private function countAnchors(int $collectionId): int
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))->from(Schema::COLLECTION_ITEMS)
+			->where($qb->expr()->eq('collection_id', $qb->createNamedParameter($collectionId, IQueryBuilder::PARAM_INT)));
+		$result = $qb->executeQuery();
+		$count = (int)$result->fetchOne();
+		$result->closeCursor();
+		return $count;
 	}
 
 	/** @return array<string,mixed> */

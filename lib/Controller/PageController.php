@@ -21,6 +21,7 @@ use OCP\IConfig;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\L10N\IFactory;
+use OC\Security\CSP\ContentSecurityPolicyNonceManager;
 
 class PageController extends Controller {
 	public function __construct(
@@ -36,6 +37,7 @@ class PageController extends Controller {
 		private SettingsSectionCatalog $settingsSections,
 		private MobileAppLinks $mobileAppLinks,
 		private \OCA\BookCheck\Service\MailPermissionService $mailPermissions,
+		private ContentSecurityPolicyNonceManager $nonceManager,
 		private ?string $userId,
 	) {
 		parent::__construct(Application::APP_ID, $request);
@@ -273,6 +275,11 @@ class PageController extends Controller {
 			'settingsSection' => $settingsSection,
 			'isAppAdmin' => $isAppAdmin,
 			'bookId' => $boot['bookId'] ?? null,
+			// Shell chrome data: the inline nav scripts bind the CSP nonce,
+			// and the glossary/page-action slots stay empty until a page fills them.
+			'cspNonce' => $this->nonceManager->getNonce(),
+			'glossary' => [],
+			'pageActions' => [],
 			'footerPartial' => is_file(__DIR__ . '/../../templates/parts/feedback-nav-footer.php')
 				? __DIR__ . '/../../templates/parts/feedback-nav-footer.php'
 				: null,

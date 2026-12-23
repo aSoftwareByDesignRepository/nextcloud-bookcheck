@@ -96,6 +96,8 @@ class CoverOverrideService {
 			return;
 		}
 		$base = self::baseName($userId, $bookId);
+		// best-effort: stale cover variants are secondary; a failed delete is
+		// logged and retried by the next override save.
 		foreach (self::MIMES as $ext) {
 			$name = $base . '.' . $ext;
 			try {
@@ -103,6 +105,8 @@ class CoverOverrideService {
 					$folder->getFile($name)->delete();
 				}
 			} catch (\Throwable $e) {
+				// best-effort: stale cover variants are secondary; a failed
+				// delete is logged and retried by the next override save.
 				$this->logger->warning('BookCheck cover override delete failed', ['errorClass' => $e::class]);
 			}
 		}

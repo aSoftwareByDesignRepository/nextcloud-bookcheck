@@ -81,6 +81,7 @@ final class UninstallDropTables implements IRepairStep
 		}
 
 		// Appdata caches (covers, converted outputs) are rebuildable; remove them all.
+		// best-effort: uninstall proceeds even when a cache entry cannot be removed.
 		try {
 			foreach ($this->appData->getDirectoryListing() as $entry) {
 				$entry->delete();

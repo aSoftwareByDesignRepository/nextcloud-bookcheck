@@ -165,7 +165,9 @@ class MetadataExtractionService
 			if (str_starts_with($name, $prefix) && !str_contains($name, $this->sanitizeEtag($currentEtag))) {
 				try {
 					$entry->delete();
-				} catch (\Throwable) {
+				} catch (\Throwable $e) {
+					// best-effort: a stale cache entry is pruned by the next scan.
+					$this->logger->debug('BookCheck stale cover cache entry kept', ['errorClass' => $e::class]);
 				}
 			}
 		}

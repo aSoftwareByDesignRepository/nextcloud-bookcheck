@@ -7,6 +7,7 @@ namespace OCA\BookCheck\Service;
 use OCA\BookCheck\Exception\NotFoundException;
 use OCA\BookCheck\Exception\ValidationException;
 use OCP\Files\Folder;
+use Psr\Log\LoggerInterface;
 
 /**
  * FM-03/FM-25 upload path: writes book files into a Nextcloud Files folder the
@@ -51,6 +52,7 @@ class UploadService
 		private FileAccessService $files,
 		private SettingsService $settings,
 		private AuditService $audit,
+		private LoggerInterface $logger,
 	) {
 	}
 
@@ -105,7 +107,11 @@ class UploadService
 			}
 		} catch (\Throwable $e) {
 			if ($target !== null) {
-				try { $target->delete(); } catch (\Throwable) { /* nothing to clean */ }
+				try { $target->delete(); } catch (\Throwable $cleanupError) {
+					// best-effort: the upload error is rethrown; a leftover partial
+					// file is logged so an operator can clean it up.
+					$this->logger->debug('BookCheck upload cleanup failed', ['errorClass' => $cleanupError::class]);
+				}
 			}
 			throw $e;
 		}

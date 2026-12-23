@@ -301,7 +301,10 @@ class ConversionService
 			if ($created !== null) {
 				try {
 					$created->delete();
-				} catch (\Throwable) {
+				} catch (\Throwable $cleanupError) {
+					// best-effort: the conversion error is rethrown; the partial
+					// copy is logged for operator cleanup.
+					$this->logger->debug('BookCheck conversion copy cleanup failed', ['errorClass' => $cleanupError::class]);
 				}
 			}
 			throw $e;
@@ -669,7 +672,9 @@ class ConversionService
 		if (time() - $file->getMTime() > self::CACHE_TTL_SECONDS) {
 			try {
 				$file->delete();
-			} catch (\Throwable) {
+			} catch (\Throwable $e) {
+				// best-effort: an expired cache entry is also evicted by the budget pass.
+				$this->logger->debug('BookCheck expired conversion cache kept', ['errorClass' => $e::class]);
 			}
 			return null;
 		}
@@ -681,7 +686,9 @@ class ConversionService
 		$name = $cacheKey . '.' . $this->matrix->outputExtension($target);
 		try {
 			$this->cacheFolder()->getFile($name)->delete();
-		} catch (\Throwable) {
+		} catch (\Throwable $e) {
+			// best-effort: the cache folder is swept by the budget pass.
+			$this->logger->debug('BookCheck conversion cache file kept', ['errorClass' => $e::class]);
 		}
 	}
 
@@ -707,7 +714,9 @@ class ConversionService
 			try {
 				$entry['file']->delete();
 				$total -= $entry['size'];
-			} catch (\Throwable) {
+			} catch (\Throwable $e) {
+				// best-effort: the budget is re-checked before the next write.
+				$this->logger->debug('BookCheck conversion cache eviction failed', ['errorClass' => $e::class]);
 			}
 		}
 	}

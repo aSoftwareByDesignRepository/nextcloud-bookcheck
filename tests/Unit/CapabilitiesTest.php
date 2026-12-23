@@ -32,7 +32,17 @@ final class CapabilitiesTest extends TestCase
 		}
 		self::assertFalse($b['siblings']['learncheck']);
 		self::assertFalse($b['siblings']['audiocheck']);
-		self::assertSame(['version', 'formats', 'maxUploadMb', 'opdsEnabled', 'collectionSharingEnabled', 'conversionEnabled', 'agentEnabled', 'aiEnabled', 'ttsEnabled', 'companion', 'siblings'], array_keys($b));
+		self::assertSame(['version', 'formats', 'readerFormats', 'maxUploadMb', 'opdsEnabled', 'collectionSharingEnabled', 'conversionEnabled', 'agentEnabled', 'aiEnabled', 'ttsEnabled', 'companion', 'siblings'], array_keys($b));
+		// FM-17.9: every format the server can render is advertised with its mode.
+		$modes = [];
+		foreach ($b['readerFormats'] as $entry) {
+			self::assertSame(['format', 'reader'], array_keys($entry));
+			$modes[$entry['format']] = $entry['reader'];
+		}
+		self::assertSame('reflowable', $modes['epub']);
+		self::assertSame('comic', $modes['cbz']);
+		self::assertSame('pdf', $modes['pdf']);
+		self::assertSame('fallback', $modes['azw3']);
 		$json = (string)json_encode($caps);
 		foreach (['token', 'secret', 'password', 'apiKey', 'provider'] as $forbidden) {
 			self::assertStringNotContainsStringIgnoringCase($forbidden, $json);

@@ -218,6 +218,46 @@ return [
 		['name' => 'opds#downloadFormat', 'url' => '/opds/books/{bookId}/download/{fileId}', 'verb' => 'GET'],
 		['name' => 'opds#cover', 'url' => '/opds/books/{bookId}/cover', 'verb' => 'GET'],
 
+		// Text-to-speech (FM-21) — TaskProcessing or an admin TTS adapter.
+		['name' => 'tts#availability', 'url' => '/api/v1/tts/availability', 'verb' => 'GET'],
+		['name' => 'tts#voices', 'url' => '/api/v1/tts/voices', 'verb' => 'GET'],
+		['name' => 'tts#preferences', 'url' => '/api/v1/tts/preferences', 'verb' => 'GET'],
+		['name' => 'tts#savePreferences', 'url' => '/api/v1/tts/preferences', 'verb' => 'PUT'],
+		['name' => 'tts#speak', 'url' => '/api/v1/tts/speak', 'verb' => 'POST'],
+		['name' => 'tts#adminSettings', 'url' => '/api/v1/tts/admin', 'verb' => 'GET'],
+		['name' => 'tts#saveAdminSettings', 'url' => '/api/v1/tts/admin', 'verb' => 'PUT'],
+
+		// AI story guides (FM-20) — TaskProcessing only, spoiler firewall.
+		['name' => 'ai#availability', 'url' => '/api/v1/ai/availability', 'verb' => 'GET'],
+		['name' => 'ai#giveConsent', 'url' => '/api/v1/ai/consent', 'verb' => 'POST'],
+		['name' => 'ai#acknowledge', 'url' => '/api/v1/ai/acknowledge', 'verb' => 'POST'],
+		['name' => 'ai#features', 'url' => '/api/v1/ai/features', 'verb' => 'GET'],
+		['name' => 'ai#saveFeatures', 'url' => '/api/v1/ai/features', 'verb' => 'PUT'],
+		['name' => 'ai#usage', 'url' => '/api/v1/ai/usage', 'verb' => 'GET'],
+		['name' => 'ai#estimateGuide', 'url' => '/api/v1/ai/books/{bookId}/guide/estimate', 'verb' => 'POST'],
+		['name' => 'ai#buildGuide', 'url' => '/api/v1/ai/books/{bookId}/guide', 'verb' => 'POST'],
+		['name' => 'ai#getGuide', 'url' => '/api/v1/ai/books/{bookId}/guide', 'verb' => 'GET'],
+		['name' => 'ai#recap', 'url' => '/api/v1/ai/books/{bookId}/recap', 'verb' => 'POST'],
+		['name' => 'ai#ask', 'url' => '/api/v1/ai/books/{bookId}/ask', 'verb' => 'POST'],
+		['name' => 'ai#job', 'url' => '/api/v1/ai/jobs/{jobId}', 'verb' => 'GET'],
+		['name' => 'ai#processJob', 'url' => '/api/v1/ai/jobs/{jobId}/process', 'verb' => 'POST'],
+		['name' => 'ai#cancelJob', 'url' => '/api/v1/ai/jobs/{jobId}/cancel', 'verb' => 'POST'],
+		['name' => 'ai#createShare', 'url' => '/api/v1/ai/books/{bookId}/shares', 'verb' => 'POST'],
+		['name' => 'ai#revokeShare', 'url' => '/api/v1/ai/shares/{shareId}', 'verb' => 'DELETE'],
+		['name' => 'ai#guideShare', 'url' => '/guide/{token}', 'verb' => 'GET'],
+
+		// Hardcover settings (FM-14) — write-only token, queue, pull preview.
+		['name' => 'hardcoverAdmin#overview', 'url' => '/api/v1/hardcover', 'verb' => 'GET'],
+		['name' => 'hardcoverAdmin#saveSettings', 'url' => '/api/v1/hardcover/settings', 'verb' => 'PUT'],
+		['name' => 'hardcoverAdmin#validateToken', 'url' => '/api/v1/hardcover/validate', 'verb' => 'POST'],
+		['name' => 'hardcoverAdmin#syncNow', 'url' => '/api/v1/hardcover/sync', 'verb' => 'POST'],
+		['name' => 'hardcoverAdmin#enqueue', 'url' => '/api/v1/hardcover/queue/{bookId}', 'verb' => 'POST'],
+		['name' => 'hardcoverAdmin#pullPreview', 'url' => '/api/v1/hardcover/pull/preview', 'verb' => 'POST'],
+		['name' => 'hardcoverAdmin#pullImport', 'url' => '/api/v1/hardcover/pull/import', 'verb' => 'POST'],
+		['name' => 'hardcoverAdmin#saveMatch', 'url' => '/api/v1/hardcover/matches/{bookId}', 'verb' => 'PUT'],
+		['name' => 'hardcoverAdmin#permission', 'url' => '/api/v1/hardcover/permission', 'verb' => 'GET'],
+		['name' => 'hardcoverAdmin#setPermission', 'url' => '/api/v1/hardcover/permission', 'verb' => 'PUT'],
+
 		// KOReader settings (FM-13) — device credentials, prefs, plugin.
 		['name' => 'koreaderAdmin#devices', 'url' => '/api/v1/koreader/devices', 'verb' => 'GET'],
 		['name' => 'koreaderAdmin#createDevice', 'url' => '/api/v1/koreader/devices', 'verb' => 'POST'],

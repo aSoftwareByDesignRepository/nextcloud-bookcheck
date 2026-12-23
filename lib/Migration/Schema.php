@@ -46,6 +46,15 @@ final class Schema {
 	public const KOREADER_DEVICES = 'bkc_koreader_devices';
 	public const KOREADER_STATE = 'bkc_koreader_state';
 	public const KOREADER_PENDING = 'bkc_koreader_pending';
+	public const HC_STATE = 'bkc_hc_state';
+	public const HC_MATCHES = 'bkc_hc_matches';
+	public const HC_QUEUE = 'bkc_hc_queue';
+	public const AI_JOBS = 'bkc_ai_jobs';
+	public const STORY_GUIDES = 'bkc_story_guides';
+	public const AI_USAGE = 'bkc_ai_usage';
+	public const AI_ACKS = 'bkc_ai_acks';
+	public const GUIDE_SHARES = 'bkc_guide_shares';
+	public const TTS_SEGMENTS = 'bkc_tts_segments';
 
 	public static function create(ISchemaWrapper $schema): void {
 		if (!$schema->hasTable(self::LIBRARIES)) {
@@ -687,6 +696,150 @@ final class Schema {
 			$t->addIndex(['user_id', 'device_id'], 'bkc_kr_pend_user_dev');
 		}
 
+		if (!$schema->hasTable(self::HC_STATE)) {
+			$t = $schema->createTable(self::HC_STATE);
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('token_encrypted', Types::TEXT, ['notnull' => false]);
+			$t->addColumn('token_valid', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('enabled', Types::SMALLINT, ['notnull' => true, 'default' => 1]);
+			$t->addColumn('scope', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'all']);
+			$t->addColumn('triggers_json', Types::TEXT, ['notnull' => false]);
+			$t->addColumn('privacy', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'private']);
+			$t->addColumn('last_sync_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('updated_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->setPrimaryKey(['id']);
+			$t->addUniqueIndex(['user_id'], 'bkc_hc_state_user');
+		}
+
+		if (!$schema->hasTable(self::HC_MATCHES)) {
+			$t = $schema->createTable(self::HC_MATCHES);
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('book_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('hardcover_book_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('hardcover_slug', Types::STRING, ['notnull' => false, 'length' => 255]);
+			$t->addColumn('match_source', Types::STRING, ['notnull' => true, 'length' => 32, 'default' => '']);
+			$t->addColumn('page_count', Types::INTEGER, ['notnull' => false]);
+			$t->addColumn('error_code', Types::STRING, ['notnull' => false, 'length' => 32]);
+			$t->addColumn('updated_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->setPrimaryKey(['id']);
+			$t->addUniqueIndex(['user_id', 'book_id'], 'bkc_hc_match_user_book');
+		}
+
+		if (!$schema->hasTable(self::HC_QUEUE)) {
+			$t = $schema->createTable(self::HC_QUEUE);
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('book_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('reason', Types::STRING, ['notnull' => true, 'length' => 64, 'default' => '']);
+			$t->addColumn('attempts', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('next_attempt_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->addColumn('status', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'pending']);
+			$t->addColumn('error_code', Types::STRING, ['notnull' => false, 'length' => 32]);
+			$t->addColumn('created_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->addColumn('updated_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->setPrimaryKey(['id']);
+			$t->addUniqueIndex(['user_id', 'book_id'], 'bkc_hc_queue_user_book');
+			$t->addIndex(['user_id', 'status'], 'bkc_hc_queue_user_status');
+		}
+
+		if (!$schema->hasTable(self::AI_JOBS)) {
+			$t = $schema->createTable(self::AI_JOBS);
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('book_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('file_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('file_etag', Types::STRING, ['notnull' => false, 'length' => 64]);
+			$t->addColumn('feature', Types::STRING, ['notnull' => true, 'length' => 32, 'default' => 'guide']);
+			$t->addColumn('status', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'queued']);
+			$t->addColumn('task_id', Types::BIGINT, ['notnull' => false]);
+			$t->addColumn('input_hash', Types::STRING, ['notnull' => false, 'length' => 64]);
+			$t->addColumn('reserved_cost', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('actual_tokens', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('error_code', Types::STRING, ['notnull' => false, 'length' => 32]);
+			$t->addColumn('created_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->addColumn('updated_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->addColumn('ended_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$t->setPrimaryKey(['id']);
+			$t->addIndex(['user_id', 'status'], 'bkc_aijob_user_status');
+			$t->addIndex(['user_id', 'book_id'], 'bkc_aijob_user_book');
+		}
+
+		if (!$schema->hasTable(self::STORY_GUIDES)) {
+			$t = $schema->createTable(self::STORY_GUIDES);
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('book_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('file_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('file_etag', Types::STRING, ['notnull' => true, 'length' => 64, 'default' => '']);
+			$t->addColumn('guide_json', Types::TEXT, ['notnull' => false]);
+			$t->addColumn('schema_version', Types::INTEGER, ['notnull' => true, 'default' => 1]);
+			$t->addColumn('created_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->addColumn('updated_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->setPrimaryKey(['id']);
+			$t->addUniqueIndex(['user_id', 'book_id', 'file_etag'], 'bkc_guide_user_book_etag');
+		}
+
+		if (!$schema->hasTable(self::AI_USAGE)) {
+			$t = $schema->createTable(self::AI_USAGE);
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('month', Types::STRING, ['notnull' => true, 'length' => 7]);
+			$t->addColumn('feature', Types::STRING, ['notnull' => true, 'length' => 32, 'default' => 'guide']);
+			$t->addColumn('requests', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('input_tokens', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('output_tokens', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('cost_milli', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('updated_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->setPrimaryKey(['id']);
+			$t->addUniqueIndex(['user_id', 'month', 'feature'], 'bkc_aiusage_user_month_feature');
+		}
+
+		if (!$schema->hasTable(self::AI_ACKS)) {
+			$t = $schema->createTable(self::AI_ACKS);
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('notice_version', Types::STRING, ['notnull' => true, 'length' => 32]);
+			$t->addColumn('acknowledged_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->setPrimaryKey(['id']);
+			$t->addUniqueIndex(['user_id', 'notice_version'], 'bkc_aiack_user_version');
+		}
+
+		if (!$schema->hasTable(self::GUIDE_SHARES)) {
+			$t = $schema->createTable(self::GUIDE_SHARES);
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('guide_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('book_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('token_hash', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('snapshot_json', Types::TEXT, ['notnull' => false]);
+			$t->addColumn('expires_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->addColumn('revoked_at', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('created_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->setPrimaryKey(['id']);
+			$t->addUniqueIndex(['token_hash'], 'bkc_share_token');
+			$t->addIndex(['user_id', 'guide_id'], 'bkc_share_user_guide');
+		}
+
+		if (!$schema->hasTable(self::TTS_SEGMENTS)) {
+			$t = $schema->createTable(self::TTS_SEGMENTS);
+			$t->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+			$t->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('cache_key', Types::STRING, ['notnull' => true, 'length' => 64]);
+			$t->addColumn('book_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+			$t->addColumn('file_etag', Types::STRING, ['notnull' => true, 'length' => 64, 'default' => '']);
+			$t->addColumn('voice', Types::STRING, ['notnull' => true, 'length' => 64, 'default' => '']);
+			$t->addColumn('speed', Types::DECIMAL, ['notnull' => true, 'precision' => 4, 'scale' => 2, 'default' => 1]);
+			$t->addColumn('mime', Types::STRING, ['notnull' => true, 'length' => 64, 'default' => 'audio/mpeg']);
+			$t->addColumn('bytes', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('created_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->addColumn('last_used_at', Types::BIGINT, ['notnull' => true, 'unsigned' => true, 'default' => 0]);
+			$t->setPrimaryKey(['id']);
+			$t->addUniqueIndex(['user_id', 'cache_key'], 'bkc_tts_user_key');
+			$t->addIndex(['user_id', 'book_id'], 'bkc_tts_user_book');
+		}
+
 	}
 
 	/**
@@ -818,7 +971,7 @@ final class Schema {
 		return [
 			self::LIBRARIES, self::USER_BOOKS, self::FILE_META, self::PROGRESS, self::SESSIONS,
 			self::ANNOTATIONS, self::ANNOTATION_TOMBSTONES, self::COLLECTIONS, self::COLLECTION_ITEMS, self::COLLECTION_GRANTS,
-			self::PREFERENCES, self::AUDIT, self::IMPORT_RUNS, self::GOALS, self::DAILY_STATS, self::CONVERSION_JOBS, self::SMART_SCOPES, self::EXTERNAL_REFS, self::BOOK_FILES, self::REQUESTS, self::REQ_WATCHERS, self::REQ_EVENTS, self::IDEMPOTENCY, self::DOCKS, self::DOCK_ITEMS, self::MAIL_PROVIDERS, self::MAIL_RECIPIENTS, self::MAIL_GROUPS, self::MAIL_GROUP_MEMBERS, self::MAIL_TEMPLATES, self::MAIL_PREFS, self::MAIL_SENDS, self::KOBO_DEVICES, self::KOBO_STATE, self::KOBO_ACTIVITY, self::KOREADER_DEVICES, self::KOREADER_STATE, self::KOREADER_PENDING,
+			self::PREFERENCES, self::AUDIT, self::IMPORT_RUNS, self::GOALS, self::DAILY_STATS, self::CONVERSION_JOBS, self::SMART_SCOPES, self::EXTERNAL_REFS, self::BOOK_FILES, self::REQUESTS, self::REQ_WATCHERS, self::REQ_EVENTS, self::IDEMPOTENCY, self::DOCKS, self::DOCK_ITEMS, self::MAIL_PROVIDERS, self::MAIL_RECIPIENTS, self::MAIL_GROUPS, self::MAIL_GROUP_MEMBERS, self::MAIL_TEMPLATES, self::MAIL_PREFS, self::MAIL_SENDS, self::KOBO_DEVICES, self::KOBO_STATE, self::KOBO_ACTIVITY, self::KOREADER_DEVICES, self::KOREADER_STATE, self::KOREADER_PENDING, self::HC_STATE, self::HC_MATCHES, self::HC_QUEUE, self::AI_JOBS, self::STORY_GUIDES, self::AI_USAGE, self::AI_ACKS, self::GUIDE_SHARES, self::TTS_SEGMENTS,
 		];
 	}
 }

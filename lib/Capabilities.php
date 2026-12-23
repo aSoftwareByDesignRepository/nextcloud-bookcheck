@@ -6,6 +6,7 @@ namespace OCA\BookCheck;
 
 use OCA\BookCheck\AppInfo\Application;
 use OCA\BookCheck\Service\SettingsService;
+use OCA\BookCheck\Util\ReaderFormat;
 use OCP\App\IAppManager;
 use OCP\Capabilities\ICapability;
 
@@ -21,6 +22,16 @@ class Capabilities implements ICapability
 	) {
 	}
 
+	/** @return list<array{format:string,reader:string}> */
+	public static function readerFormats(): array
+	{
+		$out = [];
+		foreach (ReaderFormat::MODES as $format => $mode) {
+			$out[] = ['format' => $format, 'reader' => $mode];
+		}
+		return $out;
+	}
+
 	/** @return array<string, array<string, mixed>> */
 	public function getCapabilities(): array
 	{
@@ -28,6 +39,9 @@ class Capabilities implements ICapability
 			'bookcheck' => [
 				'version' => $this->appManager->getAppVersion(Application::APP_ID),
 				'formats' => ['epub', 'kepub', 'mobi', 'azw3', 'azw', 'fb2', 'pdf', 'djvu', 'cbz', 'cbr', 'cb7'],
+				// One roster for every client: the companion must never guess a
+				// format's offline tier from its extension.
+				'readerFormats' => self::readerFormats(),
 				'maxUploadMb' => 4096,
 				'opdsEnabled' => $this->settings->getBool('opds_enabled', false),
 				'collectionSharingEnabled' => $this->settings->getBool('collection_sharing_enabled', false),
