@@ -77,7 +77,15 @@ final class FixedArgvProcessRunnerTest extends TestCase
 		$childPid = (int)trim((string)@file_get_contents($pidFile));
 		self::assertGreaterThan(0, $childPid);
 		usleep(200000);
-		$alive = function_exists('posix_kill') ? @posix_kill($childPid, 0) : false;
+		$alive = false;
+		if (function_exists('posix_kill') && @posix_kill($childPid, 0)) {
+			// A killed orphan lingers as a zombie until PID 1 reaps it; that
+			// is dead, not alive, and posix_kill(pid, 0) still succeeds on it.
+			$stat = @file_get_contents('/proc/' . $childPid . '/stat');
+			$alive = $stat === false
+				|| !preg_match('/^\d+ \(.*\) ([A-Z])/', $stat, $state)
+				|| $state[1] !== 'Z';
+		}
 		self::assertFalse($alive, 'the grandchild sleep must be killed with the process group');
 	}
 
