@@ -6,6 +6,9 @@ node_modules/
 .phpunit.result.cache
 test-results/
 
+# Release build output
+/build/
+
 # Test coverage
 tests/coverage/
 tests/results.xml
