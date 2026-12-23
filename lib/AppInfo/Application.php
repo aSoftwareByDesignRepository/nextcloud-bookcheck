@@ -24,6 +24,7 @@ use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\User\Events\UserDeletedEvent;
 use OCP\WorkflowEngine\Events\RegisterEntitiesEvent;
+use OCA\BookCheck\Repair\VerifyDeployedTree;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'bookcheck';
@@ -33,6 +34,9 @@ class Application extends App implements IBootstrap {
 	}
 
 	public function register(IRegistrationContext $context): void {
+		$context->registerService(VerifyDeployedTree::class, function ($c): VerifyDeployedTree {
+			return new VerifyDeployedTree();
+		});
 		$context->registerMiddleware(AccessDoorMiddleware::class);
 		$context->registerMiddleware(ThrottleMiddleware::class);
 		// No license middleware exists: the companion is a one-time store

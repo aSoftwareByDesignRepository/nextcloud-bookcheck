@@ -69,6 +69,9 @@ BookCheck macht aus den Büchern, die bereits in Ihren Nextcloud-Dateien liegen,
 		<job>OCA\BookCheck\BackgroundJob\AiTaskJob</job>
 	</background-jobs>
 	<repair-steps>
+		<pre-migration>
+			<step>OCA\BookCheck\Repair\VerifyDeployedTree</step>
+		</pre-migration>
 		<post-migration>
 			<step>OCA\BookCheck\Repair\EnsureSchema</step>
 		</post-migration>
