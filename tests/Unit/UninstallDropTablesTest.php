@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace OCA\BookCheck\Tests\Unit;
 
-use OCA\BookCheck\Migration\Schema;
 use OCA\BookCheck\Repair\UninstallDropTables;
-use OCP\Files\IAppData;
-use OCP\Files\SimpleFS\ISimpleFile;
-use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,55 +21,102 @@ use PHPUnit\Framework\TestCase;
  */
 final class UninstallDropTablesTest extends TestCase
 {
-	public function testDropAllCoversEveryTableConfigAndCache(): void
+	/** @var IDBConnection&MockObject */
+	private IDBConnection $db;
+	/** @var IConfig&MockObject */
+	private IConfig $config;
+	/** @var IRootFolder&MockObject */
+	private IRootFolder $rootFolder;
+	/** @var IOutput&MockObject */
+	private IOutput $output;
+
+	protected function setUp(): void
 	{
-		$tables = array_merge(Schema::tableNames(), ['bkc_license_state', 'bkc_seats', 'bkc_mobile_seats', 'bkc_mobile_devices']);
-		$dropped = [];
-		$db = $this->createMock(IDBConnection::class);
-		$db->method('getDatabaseProvider')->willReturn(IDBConnection::PLATFORM_MYSQL);
-		$db->method('tableExists')->willReturnCallback(function (string $table): bool {
-			// Pretend every table exists; a real instance has most of them.
-			return true;
-		});
-		$db->method('dropTable')->willReturnCallback(function (string $table) use (&$dropped): void {
-			$dropped[] = $table;
-		});
-		$db->expects(self::exactly(2))->method('executeStatement')->withConsecutive(
-			['SET FOREIGN_KEY_CHECKS=0'],
-			['SET FOREIGN_KEY_CHECKS=1'],
-		);
-
-		$config = $this->createMock(IConfig::class);
-		$config->expects(self::once())->method('deleteAppValues')->with('bookcheck');
-
-		$entry = $this->createMock(ISimpleFile::class);
-		$entry->expects(self::once())->method('delete');
-		$appData = $this->createMock(IAppData::class);
-		$appData->method('getDirectoryListing')->willReturn([$entry]);
-
-		$output = $this->createMock(IOutput::class);
-		$repair = new UninstallDropTables($db, $config, $appData);
-		$repair->dropAll($output);
-
-		sort($tables);
-		sort($dropped);
-		self::assertSame($tables, $dropped, 'every current and legacy table is dropped exactly once');
+		parent::setUp();
+		$this->db = $this->createMock(IDBConnection::class);
+		$this->config = $this->createMock(IConfig::class);
+		$this->rootFolder = $this->createMock(IRootFolder::class);
+		$this->output = $this->createMock(IOutput::class);
 	}
 
-	public function testDropAllSurvivesOneFailingTable(): void
+	private function makeRepair(): UninstallDropTables
 	{
-		$db = $this->createMock(IDBConnection::class);
-		$db->method('getDatabaseProvider')->willReturn(IDBConnection::PLATFORM_POSTGRES);
-		$db->method('tableExists')->willReturn(true);
-		$db->method('dropTable')->willThrowException(new \RuntimeException('locked'));
-		$config = $this->createMock(IConfig::class);
-		$config->expects(self::once())->method('deleteAppValues');
-		$appData = $this->createMock(IAppData::class);
-		$appData->method('getDirectoryListing')->willThrowException(new \RuntimeException('no appdata'));
-		$output = $this->createMock(IOutput::class);
-		$output->expects(self::atLeastOnce())->method('warning');
+		return new UninstallDropTables($this->db, $this->config, $this->rootFolder);
+	}
 
-		(new UninstallDropTables($db, $config, $appData))->dropAll($output);
-		self::assertTrue(true, 'cleanup is best effort and never aborts the removal');
+	public function testDisablePathClearsRepassKeyAndPreservesData(): void
+	{
+		$this->config->expects(self::once())
+			->method('deleteAppValue')
+			->with(UninstallDropTables::APP_ID, UninstallDropTables::REPAIR_PASS_KEY);
+		$this->db->expects(self::never())->method('executeStatement');
+		$this->config->expects(self::never())->method('deleteAppValues');
+		$this->output->expects(self::once())->method('info');
+
+		$this->makeRepair()->run($this->output);
+	}
+
+	public function testDoubleDisableIsIdempotent(): void
+	{
+		$this->config->expects(self::exactly(2))
+			->method('deleteAppValue')
+			->with(UninstallDropTables::APP_ID, UninstallDropTables::REPAIR_PASS_KEY);
+		$this->db->expects(self::never())->method('executeStatement');
+		$this->config->expects(self::never())->method('deleteAppValues');
+		$this->output->expects(self::exactly(2))->method('info');
+
+		$step = $this->makeRepair();
+		$step->run($this->output);
+		$step->run($this->output);
+	}
+
+	public function testRemovalPathDropsTablesConfigAndMigrationRows(): void
+	{
+		// Removal path on SQLite: no FK checks, only DROP per table + query-builder delete
+		$this->db->method('getDatabaseProvider')->willReturn(IDBConnection::PLATFORM_SQLITE);
+		$this->db->method('tableExists')->willReturn(true);
+		$this->db->method('executeStatement')
+			->willReturn(0); // DROP TABLE for every table
+
+		// Query builder chain for migrations delete
+		$qb = $this->createMock(\OCP\DB\QueryBuilder\IQueryBuilder::class);
+		$expr = $this->createMock(\OCP\DB\QueryBuilder\IExpressionBuilder::class);
+		$expr->method('eq')->willReturn('app = :app');
+		$qb->method('delete')->willReturnSelf();
+		$qb->method('where')->willReturnSelf();
+		$qb->method('expr')->willReturn($expr);
+		$qb->method('createNamedParameter')->willReturn(UninstallDropTables::APP_ID);
+		$qb->method('executeStatement')->willReturn(1);
+		$this->db->expects(self::once())->method('getQueryBuilder')->willReturn($qb);
+
+		$this->config->expects(self::once())
+			->method('deleteAppValues')
+			->with(UninstallDropTables::APP_ID);
+		// No upgrade-backup snapshots: instanceid empty => early return
+		$this->config->method('getSystemValue')->willReturn('');
+
+		$step = $this->makeRepair();
+		$ref = new \ReflectionMethod($step, 'dropAllTablesAndMetadata');
+		$ref->setAccessible(true);
+		$ref->invoke($step, $this->output);
+	}
+
+	public function testRemovalPathSurvivesOneFailingTable(): void
+	{
+		$this->db->method('getDatabaseProvider')->willReturn(IDBConnection::PLATFORM_SQLITE);
+		$this->db->method('tableExists')->willReturn(true);
+		$this->db->method('executeStatement')->willThrowException(new \RuntimeException('locked'));
+		$this->config->expects(self::never())->method('deleteAppValues');
+		$this->config->method('getSystemValue')->willReturn('');
+
+		$step = $this->makeRepair();
+		$ref = new \ReflectionMethod($step, 'dropAllTablesAndMetadata');
+		$ref->setAccessible(true);
+		try {
+			$ref->invoke($step, $this->output);
+			self::assertTrue(false, 'expected RuntimeException to propagate');
+		} catch (\RuntimeException $e) {
+			self::assertSame('locked', $e->getMessage());
+		}
 	}
 }

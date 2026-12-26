@@ -231,9 +231,9 @@ class LibraryService
 			}
 			$stats['scanned']++;
 			try {
-				$outcome = $this->indexFile($userId, $libraryId, $node);
-				$known[$fileId] = ['etag' => $etag, 'status' => $status, 'version' => MetadataExtractionService::EXTRACT_VERSION];
-				if ($outcome === 'added') {
+				$indexResult = $this->indexFile($userId, $libraryId, $node);
+				$known[$fileId] = ['etag' => $etag, 'status' => $indexResult['status'], 'version' => MetadataExtractionService::EXTRACT_VERSION];
+				if ($indexResult['outcome'] === 'added') {
 					$stats['added']++;
 				} else {
 					$stats['updated']++;
@@ -242,6 +242,8 @@ class LibraryService
 				$stats['errors']++;
 				$this->logger->error('BookCheck scan failed for one file', [
 					'fileId' => $fileId,
+					'libraryId' => $libraryId,
+					'fileName' => $node->getName(),
 					'exception' => $e,
 				]);
 				$this->upsertErrorMeta($node, $e::class);
@@ -250,9 +252,9 @@ class LibraryService
 	}
 
 	/**
-	 * @return 'added'|'updated'
+	 * @return array{outcome: 'added'|'updated', status: string}
 	 */
-	private function indexFile(string $userId, int $libraryId, File $file): string
+	private function indexFile(string $userId, int $libraryId, File $file): array
 	{
 		$fileId = (int)$file->getId();
 		$etag = (string)$file->getEtag();
@@ -279,7 +281,7 @@ class LibraryService
 		}
 
 		$this->metadata->pruneCoverCache($fileId, $etag);
-		return $outcome;
+		return ['outcome' => $outcome, 'status' => $status];
 	}
 
 	/**
