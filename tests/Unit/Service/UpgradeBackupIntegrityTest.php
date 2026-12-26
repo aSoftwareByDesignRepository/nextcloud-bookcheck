@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OCA\BookCheck\Tests\Unit\Service;
 
 use OCA\BookCheck\Exception\UpgradeBackupException;
-use OCA\BookCheck\Migration\BookCheckTableCatalog;
 use OCA\BookCheck\Service\UpgradeBackupCatalog;
 use OCA\BookCheck\Service\UpgradeBackupIntegrity;
 use PHPUnit\Framework\TestCase;
