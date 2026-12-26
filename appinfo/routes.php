@@ -30,6 +30,7 @@ return [
 		['name' => 'api#listWorks', 'url' => '/api/v1/works', 'verb' => 'GET'],
 		['name' => 'api#duplicates', 'url' => '/api/v1/books/duplicates', 'verb' => 'GET'],
 		['name' => 'api#getBook', 'url' => '/api/v1/books/{bookId}', 'verb' => 'GET'],
+		['name' => 'api#driveSegments', 'url' => '/api/v1/drive-segments', 'verb' => 'GET'],
 		// Book management (owner-scoped; never touches Nextcloud Files).
 		['name' => 'bookActions#update', 'url' => '/api/v1/books/{bookId}', 'verb' => 'PUT'],
 		['name' => 'bookActions#destroy', 'url' => '/api/v1/books/{bookId}', 'verb' => 'DELETE'],

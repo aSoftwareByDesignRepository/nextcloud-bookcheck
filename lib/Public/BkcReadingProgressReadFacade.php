@@ -26,6 +26,7 @@ use Psr\Log\LoggerInterface;
 class BkcReadingProgressReadFacade
 {
 	public const VERSION = '1.0';
+	public const FACADE_VERSION = 1;
 
 	public function __construct(
 		private BookService $books,
@@ -66,7 +67,34 @@ class BkcReadingProgressReadFacade
 		}
 		[$bookRef, $book, $progress] = $resolved;
 		$assignment = $assignmentRef !== null ? ['id' => $assignmentRef] : null;
-		return $this->proofMapper->map($bookRef, $progress, $assignment, $threshold);
+		$proof = $this->proofMapper->map($bookRef, $progress, $assignment, $threshold);
+		// FM-18 AC-28-5: when the learner reaches the threshold, ask LearnCheck
+		// to record completion idempotently. Capability-probed; fail closed.
+		if ($proof['completed'] && $assignmentRef !== null) {
+			$this->recordCompletionInLearnCheck($assignmentRef, $userId, $proof['completedAt']);
+		}
+		return $proof;
+	}
+
+	private function recordCompletionInLearnCheck(string $assignmentId, string $userId, ?string $completedAt): void
+	{
+		$facadeClass = 'OCA\\LearnCheck\\Public\\LearnCheckCompletionFacade';
+		try {
+			if (!class_exists($facadeClass)) {
+				return;
+			}
+			$version = defined($facadeClass . '::FACADE_VERSION') ? (int)constant($facadeClass . '::FACADE_VERSION') : 0;
+			if ($version < 1) {
+				return;
+			}
+			$facade = \OCP\Server::get($facadeClass);
+			if (!is_object($facade) || !method_exists($facade, 'recordCompletion')) {
+				return;
+			}
+			$facade->recordCompletion($assignmentId, $userId, $completedAt);
+		} catch (\Throwable $e) {
+			$this->logger->warning('BookCheck LearnCheck completion write failed', ['errorClass' => $e::class]);
+		}
 	}
 
 	/**

@@ -18,12 +18,23 @@ use Psr\Log\LoggerInterface;
 class BkcBookPickerFacade
 {
 	public const VERSION = '1.0';
+	public const FACADE_VERSION = 1;
 
 	public function __construct(
 		private BookService $books,
 		private IConfig $config,
 		private LoggerInterface $logger,
 	) {
+	}
+
+	/**
+	 * Alias matching the FM-18 contract name (`searchForPicker`).
+	 *
+	 * @return list<array{bookRef:string,title:string,authors:list<string>,format:string}>
+	 */
+	public function searchForPicker(string $userId, string $query, int $limit = 20): array
+	{
+		return $this->search($userId, $query, $limit);
 	}
 
 	/**

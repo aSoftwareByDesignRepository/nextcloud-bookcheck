@@ -1082,6 +1082,14 @@ OC.L10N.register(
 	"Your voice" : "Votre voix",
 	"Your whole library" : "Toute votre bibliothèque",
 	"Zoom" : "Zoom",
+	"_%n book finished_::_%n books finished_" : ["%n livre terminé", "%n livres terminés"],
+	"_%n book matches_::_%n books match_" : ["%n livre correspond", "%n livres correspondent"],
+	"_%n book selected_::_%n books selected_" : ["%n livre sélectionné", "%n livres sélectionnés"],
+	"_%n book_::_%n books_" : ["%n livre", "%n livres"],
+	"_%n day_::_%n days_" : ["%n jour", "%n jours"],
+	"_%n entry_::_%n entries_" : ["%n entrée", "%n entrées"],
+	"_%n page_::_%n pages_" : ["%n page", "%n pages"],
+	"_%n rule_::_%n rules_" : ["%n règle", "%n règles"],
 	"added" : "ajoutés",
 	"all rules" : "toutes les règles",
 	"any rule" : "au moins une règle",
@@ -1109,5 +1117,5 @@ OC.L10N.register(
 	"uploaded," : "téléversés,",
 	"verified" : "vérifié"
 	},
-	"nplurals=2; plural=(n > 1);"
+	"nplurals=2; plural=(n != 1);"
 );

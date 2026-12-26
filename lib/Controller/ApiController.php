@@ -181,6 +181,21 @@ class ApiController extends Controller {
 	}
 
 	#[NoAdminRequired]
+	public function driveSegments(): DataResponse {
+		return $this->wrap(function () {
+			$segments = [];
+			foreach ($this->books->listBooks($this->uid(), null, '', 100, 0) as $book) {
+				$segments[] = [
+					'segment_id' => 'bkc-book-' . (int)$book['id'],
+					'kind' => 'book',
+					'title' => (string)($book['title'] ?? ''),
+				];
+			}
+			return ['segments' => $segments];
+		});
+	}
+
+	#[NoAdminRequired]
 	#[NoCSRFRequired] // read-only, authority re-resolved per request; consumed by <iframe>/<a> without a token
 	public function stream(int $bookId): Http\Response {
 		try {

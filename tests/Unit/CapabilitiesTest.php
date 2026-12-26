@@ -32,7 +32,7 @@ final class CapabilitiesTest extends TestCase
 		}
 		self::assertFalse($b['siblings']['learncheck']);
 		self::assertFalse($b['siblings']['audiocheck']);
-		self::assertSame(['version', 'formats', 'readerFormats', 'maxUploadMb', 'opdsEnabled', 'collectionSharingEnabled', 'conversionEnabled', 'agentEnabled', 'aiEnabled', 'ttsEnabled', 'companion', 'siblings'], array_keys($b));
+		self::assertSame(['version', 'formats', 'readerFormats', 'maxUploadMb', 'opdsEnabled', 'collectionSharingEnabled', 'conversionEnabled', 'agentEnabled', 'aiEnabled', 'ttsEnabled', 'companion', 'siblings', 'check'], array_keys($b));
 		// FM-17.9: every format the server can render is advertised with its mode.
 		$modes = [];
 		foreach ($b['readerFormats'] as $entry) {

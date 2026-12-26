@@ -60,6 +60,59 @@ class Application extends App implements IBootstrap {
 		$context->registerService(EnsureSchema::class, function ($c): EnsureSchema {
 			return new EnsureSchema($c->get(\OCP\IDBConnection::class));
 		});
+
+		$context->registerService(\OCA\BookCheck\Public\BkcBookPickerFacade::class, function ($c): \OCA\BookCheck\Public\BkcBookPickerFacade {
+			return new \OCA\BookCheck\Public\BkcBookPickerFacade(
+				$c->get(\OCA\BookCheck\Service\BookService::class),
+				$c->get(\OCP\IConfig::class),
+				$c->get(\Psr\Log\LoggerInterface::class),
+			);
+		});
+		$context->registerService(\OCA\BookCheck\Public\BkcReadingProgressReadFacade::class, function ($c): \OCA\BookCheck\Public\BkcReadingProgressReadFacade {
+			return new \OCA\BookCheck\Public\BkcReadingProgressReadFacade(
+				$c->get(\OCA\BookCheck\Service\BookService::class),
+				$c->get(\OCA\BookCheck\Service\ProgressService::class),
+				$c->get(\OCA\BookCheck\Util\ReadingProofMapper::class),
+				$c->get(\OCP\IConfig::class),
+				$c->get(\Psr\Log\LoggerInterface::class),
+			);
+		});
+		$context->registerService(\OCA\BookCheck\Public\BkcProgressFacade::class, function ($c): \OCA\BookCheck\Public\BkcProgressFacade {
+			return new \OCA\BookCheck\Public\BkcProgressFacade(
+				$c->get(\OCA\BookCheck\Service\BookService::class),
+				$c->get(\OCA\BookCheck\Service\ProgressService::class),
+				$c->get(\OCA\BookCheck\Util\ReadingProofMapper::class),
+				$c->get(\OCP\IConfig::class),
+				$c->get(\Psr\Log\LoggerInterface::class),
+			);
+		});
+		$context->registerService(\OCA\BookCheck\Public\CheckAttention::class, function ($c): \OCA\BookCheck\Public\CheckAttention {
+			return new \OCA\BookCheck\Public\CheckAttention(
+				$c->get(\OCP\IDBConnection::class),
+				$c->get(\OCA\BookCheck\Service\AccessControlService::class),
+				$c->get(\OCA\BookCheck\Util\AttentionAggregator::class),
+			);
+		});
+
+		$context->registerService(\OCA\BookCheck\Service\FacadeProbeService::class, function ($c): \OCA\BookCheck\Service\FacadeProbeService {
+			return new \OCA\BookCheck\Service\FacadeProbeService(
+				$c->get(\OCP\App\IAppManager::class),
+				$c->get(\Psr\Log\LoggerInterface::class),
+				$c->get(\OCP\IURLGenerator::class),
+			);
+		});
+		$context->registerService(\OCA\BookCheck\Service\AudioCheckBridgeService::class, function ($c): \OCA\BookCheck\Service\AudioCheckBridgeService {
+			return new \OCA\BookCheck\Service\AudioCheckBridgeService(
+				$c->get(\OCA\BookCheck\Service\FacadeProbeService::class),
+				$c->get(\Psr\Log\LoggerInterface::class),
+			);
+		});
+		$context->registerService(\OCA\BookCheck\Service\VaultSecretRefService::class, function ($c): \OCA\BookCheck\Service\VaultSecretRefService {
+			return new \OCA\BookCheck\Service\VaultSecretRefService(
+				$c->get(\OCA\BookCheck\Service\FacadeProbeService::class),
+				$c->get(\Psr\Log\LoggerInterface::class),
+			);
+		});
 		$context->registerService(UninstallDropTables::class, function ($c): UninstallDropTables {
 			return new UninstallDropTables(
 				$c->get(\OCP\IDBConnection::class),

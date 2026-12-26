@@ -9,6 +9,7 @@ use OCA\BookCheck\Service\SettingsService;
 use OCA\BookCheck\Util\ReaderFormat;
 use OCP\App\IAppManager;
 use OCP\Capabilities\ICapability;
+use OCP\IURLGenerator;
 
 /**
  * FM-19 / AC-19-6: public capabilities for the companion and other clients.
@@ -19,6 +20,7 @@ class Capabilities implements ICapability
 	public function __construct(
 		private SettingsService $settings,
 		private IAppManager $appManager,
+		private ?IURLGenerator $urlGenerator = null,
 	) {
 	}
 
@@ -57,6 +59,15 @@ class Capabilities implements ICapability
 				'siblings' => [
 					'learncheck' => $this->appManager->isEnabledForUser('learncheck'),
 					'audiocheck' => $this->appManager->isEnabledForUser('audiocheck'),
+				],
+				'check' => [
+					'drive-segments' => [
+						'version' => 1,
+						'endpoint' => $this->urlGenerator !== null ? $this->urlGenerator->linkToRoute('bookcheck.api.driveSegments') : null,
+					],
+					'attention' => [
+						'version' => 1,
+					],
 				],
 			],
 		];
