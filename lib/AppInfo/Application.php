@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace OCA\BookCheck\AppInfo;
 
+use OCP\Lock\ILockingProvider;
+use OCP\Files\IRootFolder;
+use OCP\App\IAppManager;
+use OCA\BookCheck\Service\UpgradeBackupService;
+use OCA\BookCheck\Repair\BackupBeforeUpdate;
 use OCA\BookCheck\Collaboration\Reference\BookReferenceProvider;
 use OCA\BookCheck\Capabilities;
 use OCA\BookCheck\Dashboard\BookContinueWidget;
@@ -59,9 +64,26 @@ class Application extends App implements IBootstrap {
 			return new UninstallDropTables(
 				$c->get(\OCP\IDBConnection::class),
 				$c->get(\OCP\IConfig::class),
-				$c->get(\OCP\Files\IAppData::class),
+				$c->get(IRootFolder::class),
 			);
 		});
+		$context->registerService(UpgradeBackupService::class, function ($c): UpgradeBackupService {
+			return new UpgradeBackupService(
+				$c->get(\OCP\IDBConnection::class),
+				$c->get(\OCP\IConfig::class),
+				$c->get(IRootFolder::class),
+				$c->get(IAppManager::class),
+				$c->get(ILockingProvider::class),
+				$c->get(\Psr\Log\LoggerInterface::class),
+			);
+		});
+
+		$context->registerService(BackupBeforeUpdate::class, function ($c): BackupBeforeUpdate {
+			return new BackupBeforeUpdate(
+				$c->get(UpgradeBackupService::class),
+			);
+		});
+
 	}
 
 	public function boot(IBootContext $context): void {

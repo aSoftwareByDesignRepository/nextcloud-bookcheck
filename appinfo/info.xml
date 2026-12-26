@@ -71,6 +71,8 @@ BookCheck macht aus den Büchern, die bereits in Ihren Nextcloud-Dateien liegen,
 	<repair-steps>
 		<pre-migration>
 			<step>OCA\BookCheck\Repair\VerifyDeployedTree</step>
+
+			<step>OCA\BookCheck\Repair\BackupBeforeUpdate</step>
 		</pre-migration>
 		<post-migration>
 			<step>OCA\BookCheck\Repair\EnsureSchema</step>
@@ -86,6 +88,7 @@ BookCheck macht aus den Büchern, die bereits in Ihren Nextcloud-Dateien liegen,
 		</uninstall>
 	</repair-steps>
 	<commands>
+		<command>OCA\BookCheck\Command\UpgradeBackupCommand</command>
 		<command>OCA\BookCheck\Command\ConversionWorker</command>
 		<command>OCA\BookCheck\Command\EraseUserData</command>
 		<command>OCA\BookCheck\Command\ScanCommand</command>
