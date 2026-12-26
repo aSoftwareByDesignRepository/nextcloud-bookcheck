@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\BookCheck\Tests\Unit;
 
 use OCA\BookCheck\Exception\ValidationException;
+use OCA\BookCheck\Migration\Schema;
 use OCA\BookCheck\Service\AuditService;
 use OCA\BookCheck\Service\EmailPreflightService;
 use OCA\BookCheck\Service\FileAccessService;
@@ -31,15 +32,19 @@ final class ResendUniqueViolation extends \OCP\DB\Exception
 }
 
 /**
- * MOMOS F2: a resend must clone the full queued payload (subject, body,
- * attachment sizing) and stay replay-safe — the previous re-insert dropped
- * `body` and `idempotency_key`, producing empty mails and unlimited re-fires.
+ * MOMOS F2 + Zeus FM-01: a resend must clone the full queued payload (subject,
+ * body, attachment sizing), stay replay-safe, and — like send() — queue as
+ * 'verifying', prove the durable budget including its own row, then flip to
+ * 'pending'. A breached verify deletes the row: unverifiable mail never
+ * reaches the drain.
  */
 final class MailSendServiceTest extends TestCase
 {
 	private array $rows = [];
 	private array $ones = [];
 	private array $inserted = [];
+	private array $updates = [];
+	private array $deletes = [];
 	private ?\Throwable $statementError = null;
 
 	private function service(IDBConnection $db, ?MailBudgetService $budget = null, ?AuditService $audit = null, ?MailAccountService $accounts = null): MailSendService
@@ -72,10 +77,18 @@ final class MailSendServiceTest extends TestCase
 			$func = $this->createMock(IFunctionBuilder::class);
 
 			$qb = $this->createMock(IQueryBuilder::class);
-			foreach (['select', 'from', 'where', 'andWhere', 'insert', 'set'] as $m) {
+			foreach (['select', 'from', 'leftJoin', 'where', 'andWhere', 'orderBy', 'setMaxResults', 'insert', 'set'] as $m) {
 				$qb->method($m)->willReturnSelf();
 			}
-			$qb->method('values')->willReturnCallback(function (array $values) use ($qb) {
+			$qb->method('update')->willReturnCallback(function (string $table) use ($qb): IQueryBuilder {
+				$this->updates[] = $table;
+				return $qb;
+			});
+			$qb->method('delete')->willReturnCallback(function (string $table) use ($qb): IQueryBuilder {
+				$this->deletes[] = $table;
+				return $qb;
+			});
+			$qb->method('values')->willReturnCallback(function (array $values) use ($qb): IQueryBuilder {
 				$this->inserted[] = $values;
 				return $qb;
 			});
@@ -122,8 +135,10 @@ final class MailSendServiceTest extends TestCase
 		self::assertSame('Rendered body text', $values['body'], 'the rendered body must be cloned, not dropped');
 		self::assertSame(1234, $values['attachment_size']);
 		self::assertSame('resend:55', $values['idempotency_key']);
-		self::assertSame('pending', $values['status']);
+		self::assertSame('verifying', $values['status'], 'rows queue as verifying — never pending until budgeted');
 		self::assertSame(0, $values['attempts']);
+		self::assertSame([Schema::MAIL_SENDS], $this->updates, 'verified row must be flipped to pending');
+		self::assertSame([], $this->deletes);
 		self::assertSame(77, $out['id']);
 	}
 
@@ -145,6 +160,74 @@ final class MailSendServiceTest extends TestCase
 		$out = $service->resend('u1', 55);
 
 		self::assertSame(77, $out['id']);
+		self::assertSame([], $this->updates, 'a replay never reaches the verify/flip stage');
+	}
+
+	public function testResendRejectsAndRemovesRowWhenBudgetBreached(): void
+	{
+		$this->rows = [$this->sendRow()];
+		$this->ones = ['Rendered body text'];
+
+		$budget = $this->createMock(MailBudgetService::class);
+		$budget->method('verifyQueued')->willThrowException(
+			new ValidationException('Daily email limit reached — try again tomorrow.', ['mail' => 'user_cap'])
+		);
+
+		$service = $this->service($this->db(), $budget);
+
+		try {
+			$service->resend('u1', 55);
+			self::fail('over-budget resend must throw');
+		} catch (ValidationException) {
+			// expected
+		}
+		self::assertSame('verifying', $this->inserted[0]['status'] ?? null);
+		self::assertSame([Schema::MAIL_SENDS], $this->deletes, 'breached verify must delete its own row');
+		self::assertSame([], $this->updates, 'a breached row is never flipped to pending');
+	}
+
+	public function testSendRejectsAndRemovesRowWhenBudgetBreached(): void
+	{
+		$accounts = $this->createMock(MailAccountService::class);
+		$accounts->method('getRecipient')->willReturn(['id' => 3, 'email' => 'victim@example.com', 'deviceType' => 'generic', 'preferredFormat' => null, 'templateId' => null]);
+		$accounts->method('defaultProvider')->willReturn(['id' => 2, 'fromAddress' => 'me@inst.example', 'fromName' => 'Me']);
+		$accounts->method('getPreferences')->willReturn(['defaultRecipientId' => null, 'defaultTemplateId' => null]);
+
+		$preflight = $this->createMock(EmailPreflightService::class);
+		$preflight->method('resolve')->willReturn(['ok' => true, 'fileId' => 9, 'size' => 10, 'format' => 'epub', 'subject' => 's']);
+
+		// preflightBook consumes one fetch — a minimal book row.
+		$this->rows = [['id' => 7, 'title' => 'T', 'authors_json' => '[]', 'format' => 'epub', 'series' => null, 'series_index' => null, 'publisher' => null, 'published_at' => null, 'language' => null, 'identifiers_json' => '[]', 'page_count' => null]];
+
+		$templates = $this->createMock(MailTemplateService::class);
+		$templates->method('resolve')->willReturn(['subject' => '{title}', 'body' => '{author}']);
+
+		$budget = $this->createMock(MailBudgetService::class);
+		$budget->method('verifyQueued')->willThrowException(
+			new ValidationException('Daily email limit reached — try again tomorrow.', ['mail' => 'user_cap'])
+		);
+
+		$service = new MailSendService(
+			$this->db(),
+			$preflight,
+			$this->createMock(FileAccessService::class),
+			$accounts,
+			$templates,
+			$this->createMock(IMailer::class),
+			$this->createMock(AuditService::class),
+			$this->createMock(LoggerInterface::class),
+			$budget,
+		);
+
+		try {
+			$service->send('u1', 7, 3);
+			self::fail('over-budget send must throw');
+		} catch (ValidationException) {
+			// expected
+		}
+		self::assertSame('verifying', $this->inserted[0]['status'] ?? null);
+		self::assertSame([Schema::MAIL_SENDS], $this->deletes);
+		self::assertSame([], $this->updates);
 	}
 
 	public function testResendRefusesWhileOriginalIsPending(): void

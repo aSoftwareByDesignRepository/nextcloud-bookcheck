@@ -26,6 +26,8 @@ class MailSendService
 {
 	public const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 	public const STALE_WORKING_SECONDS = 600;
+	/** Rows stuck 'verifying' longer than this crashed between insert and budget check. */
+	public const STALE_VERIFYING_SECONDS = 300;
 
 	public function __construct(
 		private IDBConnection $db,
@@ -59,10 +61,6 @@ class MailSendService
 				return $this->normalizeSend($existing);
 			}
 		}
-		// Durable outbound budget — the HTTP throttle counts calls; this counts
-		// mails. Before preflight so over-budget members of a group fail fast
-		// instead of burning a file resolution each.
-		$this->budget->assertAllowed($userId, (string)$recipient['email']);
 		$resolved = $this->preflight->resolve(
 			$userId,
 			$bookId,
@@ -94,7 +92,7 @@ class MailSendService
 			'to_address' => $qb->createNamedParameter((string)$recipient['email']),
 			'subject' => $qb->createNamedParameter($subject),
 			'body' => $qb->createNamedParameter($body),
-			'status' => $qb->createNamedParameter('pending'),
+			'status' => $qb->createNamedParameter('verifying'),
 			'attempts' => $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT),
 			'attachment_name' => $qb->createNamedParameter(null),
 			'attachment_size' => $qb->createNamedParameter((int)$resolved['size'], IQueryBuilder::PARAM_INT),
@@ -116,6 +114,15 @@ class MailSendService
 			throw $e;
 		}
 		$id = (int)$qb->getLastInsertId();
+		// Budget verified after insert (not before): a pre-insert count is
+		// check-then-act and concurrency defeats it — see MailBudgetService.
+		try {
+			$this->budget->verifyQueued($userId, (string)$recipient['email']);
+		} catch (\Throwable $e) {
+			$this->deleteUnverifiedSend($id);
+			throw $e;
+		}
+		$this->markPending($id);
 		$this->audit->log($userId, 'email.queued', 'mail_send', (string)$id, ['bookId' => $bookId, 'recipientId' => $recipientId, 'format' => $resolved['format']]);
 		return $this->getSend($userId, $id);
 	}
@@ -182,6 +189,17 @@ class MailSendService
 			->set('status', $qb->createNamedParameter('pending'))
 			->where($qb->expr()->eq('status', $qb->createNamedParameter('working')))
 			->andWhere($qb->expr()->lt('updated_at', $qb->createNamedParameter($now - self::STALE_WORKING_SECONDS, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+
+		// Rows interrupted between queue-insert and budget verify can never
+		// become sendable — retire them as failed, never silently to pending.
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(Schema::MAIL_SENDS)
+			->set('status', $qb->createNamedParameter('failed'))
+			->set('error_code', $qb->createNamedParameter('budget_interrupted'))
+			->set('updated_at', $qb->createNamedParameter($now, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('status', $qb->createNamedParameter('verifying')))
+			->andWhere($qb->expr()->lt('updated_at', $qb->createNamedParameter($now - self::STALE_VERIFYING_SECONDS, IQueryBuilder::PARAM_INT)))
 			->executeStatement();
 
 		$qb = $this->db->getQueryBuilder();
@@ -422,8 +440,6 @@ class MailSendService
 		if (!in_array($row['status'], ['failed', 'sent'], true)) {
 			throw new ValidationException('This send is still in progress.', ['send' => 'pending']);
 		}
-		// A resend is a real outbound mail — same durable budget as a fresh send.
-		$this->budget->assertAllowed($userId, (string)$row['toAddress']);
 		$body = $this->sendBody($userId, $sendId);
 		// Replay-safe: one resend row per original send — a double-click or client
 		// retry returns the existing row instead of queueing a duplicate mail.
@@ -438,7 +454,7 @@ class MailSendService
 			'to_address' => $qb->createNamedParameter((string)$row['toAddress']),
 			'subject' => $qb->createNamedParameter((string)$row['subject']),
 			'body' => $qb->createNamedParameter($body),
-			'status' => $qb->createNamedParameter('pending'),
+			'status' => $qb->createNamedParameter('verifying'),
 			'attempts' => $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT),
 			'attachment_size' => $qb->createNamedParameter($row['attachmentSize'], IQueryBuilder::PARAM_INT),
 			'idempotency_key' => $qb->createNamedParameter($key),
@@ -459,8 +475,39 @@ class MailSendService
 			throw $e;
 		}
 		$id = (int)$qb->getLastInsertId();
+		// A resend is a real outbound mail — same durable budget as a fresh
+		// send, verified post-insert so concurrency cannot overshoot the cap.
+		try {
+			$this->budget->verifyQueued($userId, (string)$row['toAddress']);
+		} catch (\Throwable $e) {
+			$this->deleteUnverifiedSend($id);
+			throw $e;
+		}
+		$this->markPending($id);
 		$this->audit->log($userId, 'email.resent', 'mail_send', (string)$id, ['originalSendId' => $sendId]);
 		return $this->getSend($userId, $id);
+	}
+
+	/** Remove a row whose budget verification failed — never counted as sendable. */
+	private function deleteUnverifiedSend(int $id): void
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete(Schema::MAIL_SENDS)
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter('verifying')))
+			->executeStatement();
+	}
+
+	/** Flip a verified row into the sendable queue — CAS so a deleted row can't resurrect. */
+	private function markPending(int $id): void
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->update(Schema::MAIL_SENDS)
+			->set('status', $qb->createNamedParameter('pending'))
+			->set('updated_at', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter('verifying')))
+			->executeStatement();
 	}
 
 	/** Rendered body of a send row — normalizeSend() deliberately omits it. */

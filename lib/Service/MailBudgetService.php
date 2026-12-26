@@ -16,11 +16,16 @@ use OCP\IDBConnection;
  * can mint N outbound mails, so a call-count cap is not a bound. The bound
  * must live on dimensions the attacker cannot rotate: mails per user per day
  * and mails per recipient address per day, counted against the durable
- * bkc_mail_sends ledger (rows are never deleted — history is a feature).
+ * bkc_mail_sends ledger.
  *
- * Counted at queue time, before the row exists: over-budget sends are refused
- * before they can consume a single SMTP attempt. sendToGroup inherits the
- * check per recipient (over-budget members are skipped, not aborted).
+ * Concurrency contract (Zeus FM-01): verifyQueued() runs AFTER the caller
+ * inserted its own 'verifying' row. A pre-insert check would be check-then-act
+ * — two concurrent queue writes could both observe count < cap and both
+ * insert. Verified-after-insert, a passer implies committed rows <= cap:
+ * rows are only ever deleted by their own failed verifier, so the count a
+ * verifier sees never under-counts committed mail. On breach the caller
+ * deletes its own unverified row — unverifiable rows are never 'pending',
+ * so the drain worker can never send mail that skipped the budget.
  */
 class MailBudgetService
 {
@@ -36,20 +41,22 @@ class MailBudgetService
 	}
 
 	/**
-	 * Refuse a queue-write when either durable budget is exhausted.
+	 * Verify a just-queued 'verifying' row fits the durable budgets.
+	 * Caller contract: the row MUST already exist when this runs — the count
+	 * includes it — and the caller MUST delete it on ValidationException.
 	 *
 	 * @throws ValidationException always — callers may catch and skip.
 	 */
-	public function assertAllowed(string $userId, string $toEmail): void
+	public function verifyQueued(string $userId, string $toEmail): void
 	{
 		$since = time() - self::WINDOW_SECONDS;
-		if ($this->userCount($userId, $since) >= self::PER_USER_DAILY_CAP) {
+		if ($this->userCount($userId, $since) > self::PER_USER_DAILY_CAP) {
 			throw new ValidationException(
 				'Daily email limit reached — try again tomorrow.',
 				['mail' => 'user_cap'],
 			);
 		}
-		if ($this->recipientCount($toEmail, $since) >= self::PER_RECIPIENT_DAILY_CAP) {
+		if ($this->recipientCount($toEmail, $since) > self::PER_RECIPIENT_DAILY_CAP) {
 			throw new ValidationException(
 				'Too many messages to this address — try again tomorrow.',
 				['mail' => 'recipient_cap'],
