@@ -23,6 +23,8 @@ class MailAccountService
 {
 	public const DEVICE_TYPES = ['kindle', 'generic'];
 	public const SECURE_MODES = ['none', 'ssl', 'starttls'];
+	/** Hard cap on group fan-out: one sendToGroup call mints this many mails at most. */
+	public const MAX_GROUP_MEMBERS = 50;
 
 	public function __construct(
 		private IDBConnection $db,
@@ -430,6 +432,11 @@ class MailAccountService
 	 */
 	private function validMembers(string $userId, array $recipientIds): array
 	{
+		// Fan-out bound: one sendToGroup call mints count(members) outbound mails
+		// — membership must have a hard size or the per-call throttle means nothing.
+		if (count($recipientIds) > self::MAX_GROUP_MEMBERS) {
+			throw new ValidationException('A group can hold at most ' . self::MAX_GROUP_MEMBERS . ' recipients.', ['recipientIds' => 'too_many']);
+		}
 		$out = [];
 		foreach ($recipientIds as $recipientId) {
 			if (!is_numeric($recipientId)) {
@@ -581,7 +588,7 @@ class MailAccountService
 		if ($name === '' || mb_strlen($name) > 255) {
 			throw new ValidationException('Give this recipient a name.', ['name' => 'required']);
 		}
-		$email = trim((string)($fields['email'] ?? ($current['email'] ?? '')));
+		$email = strtolower(trim((string)($fields['email'] ?? ($current['email'] ?? ''))));
 		if ($email === '' || !$this->mailer->validateMailAddress($email)) {
 			throw new ValidationException('Enter a valid email address.', ['email' => 'invalid']);
 		}

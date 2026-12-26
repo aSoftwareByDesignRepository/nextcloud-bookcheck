@@ -36,6 +36,7 @@ class MailSendService
 		private IMailer $mailer,
 		private AuditService $audit,
 		private LoggerInterface $logger,
+		private MailBudgetService $budget,
 	) {
 	}
 
@@ -58,6 +59,10 @@ class MailSendService
 				return $this->normalizeSend($existing);
 			}
 		}
+		// Durable outbound budget — the HTTP throttle counts calls; this counts
+		// mails. Before preflight so over-budget members of a group fail fast
+		// instead of burning a file resolution each.
+		$this->budget->assertAllowed($userId, (string)$recipient['email']);
 		$resolved = $this->preflight->resolve(
 			$userId,
 			$bookId,
@@ -126,6 +131,14 @@ class MailSendService
 		$recipients = $this->accounts->groupRecipients($userId, $groupId);
 		if ($recipients === []) {
 			throw new ValidationException('This group has no recipients yet.', ['groupId' => 'empty']);
+		}
+		// Legacy groups created before the write-side cap can still be oversized —
+		// bound the fan-out at read time too, not only at membership creation.
+		if (count($recipients) > MailAccountService::MAX_GROUP_MEMBERS) {
+			throw new ValidationException(
+				'This group is too large to send to in one go — split it into smaller groups.',
+				['groupId' => 'too_large'],
+			);
 		}
 		$seen = [];
 		$sends = [];
@@ -409,6 +422,12 @@ class MailSendService
 		if (!in_array($row['status'], ['failed', 'sent'], true)) {
 			throw new ValidationException('This send is still in progress.', ['send' => 'pending']);
 		}
+		// A resend is a real outbound mail — same durable budget as a fresh send.
+		$this->budget->assertAllowed($userId, (string)$row['toAddress']);
+		$body = $this->sendBody($userId, $sendId);
+		// Replay-safe: one resend row per original send — a double-click or client
+		// retry returns the existing row instead of queueing a duplicate mail.
+		$key = 'resend:' . $sendId;
 		$qb = $this->db->getQueryBuilder();
 		$qb->insert(Schema::MAIL_SENDS)->values([
 			'user_id' => $qb->createNamedParameter($userId),
@@ -418,16 +437,43 @@ class MailSendService
 			'provider_id' => $qb->createNamedParameter($row['providerId'], IQueryBuilder::PARAM_INT),
 			'to_address' => $qb->createNamedParameter((string)$row['toAddress']),
 			'subject' => $qb->createNamedParameter((string)$row['subject']),
+			'body' => $qb->createNamedParameter($body),
 			'status' => $qb->createNamedParameter('pending'),
 			'attempts' => $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT),
 			'attachment_size' => $qb->createNamedParameter($row['attachmentSize'], IQueryBuilder::PARAM_INT),
+			'idempotency_key' => $qb->createNamedParameter($key),
 			'next_attempt_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
 			'created_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
 			'updated_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
-		])->executeStatement();
+		]);
+		try {
+			$qb->executeStatement();
+		} catch (\OCP\DB\Exception $e) {
+			if (!\OCA\BookCheck\Util\DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
+			$existing = $this->findByKey($userId, $key);
+			if ($existing !== null) {
+				return $this->normalizeSend($existing);
+			}
+			throw $e;
+		}
 		$id = (int)$qb->getLastInsertId();
 		$this->audit->log($userId, 'email.resent', 'mail_send', (string)$id, ['originalSendId' => $sendId]);
 		return $this->getSend($userId, $id);
+	}
+
+	/** Rendered body of a send row — normalizeSend() deliberately omits it. */
+	private function sendBody(string $userId, int $sendId): ?string
+	{
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('body')->from(Schema::MAIL_SENDS)
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($sendId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
+		$result = $qb->executeQuery();
+		$body = $result->fetchOne();
+		$result->closeCursor();
+		return $body === false ? null : (string)$body;
 	}
 
 	/** @return array<string,mixed>|null */
